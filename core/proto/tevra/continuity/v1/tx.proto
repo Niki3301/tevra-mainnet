@@ -1,0 +1,39 @@
+syntax = "proto3";
+package tevra.continuity.v1;
+option go_package = "tevra/x/continuity/types";
+import "cosmos/msg/v1/msg.proto";
+
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+  rpc Open(MsgOpen) returns (MsgOpenResponse);
+  rpc Deposit(MsgDeposit) returns (MsgDepositResponse);
+  rpc Submit(MsgSubmit) returns (MsgSubmitResponse);
+}
+message MsgOpen {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1;
+  string amount = 2;
+  bytes registration = 3;
+}
+message MsgOpenResponse { bytes account_id = 1; }
+message MsgDeposit {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1;
+  string amount = 2;
+  bytes account_id = 3;
+}
+message MsgDepositResponse {}
+message MsgSubmit {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1;
+  bytes payload = 2;
+}
+message MsgSubmitResponse { bytes intent_id = 1; }
+service Query {
+  rpc State(QueryStateRequest) returns (QueryStateResponse);
+  rpc Account(QueryAccountRequest) returns (QueryAccountResponse);
+}
+message QueryStateRequest {}
+message QueryStateResponse { string escrow_utev = 1; string internal_utev = 2; bool invariant = 3; }
+message QueryAccountRequest { bytes account_id = 1; }
+message QueryAccountResponse { bytes account_json = 1; }

@@ -31,3 +31,7 @@ Joining as observer does not give voting power or rewards. A separate verified v
 
 ## Community pilot (proposed; no payouts yet)
 A small initial group of up to 100 verified participants may receive 10 TEV each from the reserve for useful participation after a safe distribution process is approved. No paid purchases, no airdrop for mere address creation, no investment promise; reward only independently verified work, one participant per pilot allocation, no automatic payments. The owner signs individual transfers. Real-money use should wait for external review.  
+
+## Open-source release — experimental preview
+
+The complete node application and build instructions are now available in [BUILD.md](BUILD.md) and [core/](core/). Use the immutable source release `v1.0.0-source-preview`. The Linux reference build was reproduced byte-for-byte in two checkout paths; see [BUILD-VERIFICATION.md](BUILD-VERIFICATION.md). The existing genesis and live network remain unchanged. See [SECURITY.md](SECURITY.md) and the [evidence retention review](review/evidence-window.md). The active chain remains an experimental single-operator preview; independent validators and audit are pending.
