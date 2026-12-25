@@ -35,3 +35,7 @@ A small initial group of up to 100 verified participants may receive 10 TEV each
 ## Open-source release — experimental preview
 
 The complete node application and build instructions are now available in [BUILD.md](BUILD.md) and [core/](core/). Use the immutable source release `v1.0.0-source-preview`. The Linux reference build was reproduced byte-for-byte in two checkout paths; see [BUILD-VERIFICATION.md](BUILD-VERIFICATION.md). The existing genesis and live network remain unchanged. See [SECURITY.md](SECURITY.md) and the [evidence retention review](review/evidence-window.md). The active chain remains an experimental single-operator preview; independent validators and audit are pending.
+
+## Independent validator onboarding
+
+See [operator guide](operator/VALIDATOR-ONBOARDING.md) and [verification report](operator/PROOF-VERIFICATION.md). Source-built node setup and a four-process native validator admission/failover rehearsal passed; an off-chain wallet control proof and four-operator review-testnet genesis coordinator are available. The current network remains a single-validator preview. No actual independent validator or new review-testnet deployment is claimed.

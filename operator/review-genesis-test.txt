@@ -1,0 +1,8 @@
+tevra-open-review-1 TEST COINS ONLY genesis SHA256 4cce8df3d084e1fd20baf1dd1e87e1cf8c2397ad2e64675e4184109d5cf65133
+No private keys exported; no service started. Verify independently before coordinating launch.
+
+PASS duplicate operator gentx rejected
+tevra-open-review-1 TEST COINS ONLY genesis SHA256 5c6dc0c6f0f668d3d9526ece0904c2bb0192c664af42a4fb93be2323aff9bea5
+No private keys exported; no service started. Verify independently before coordinating launch.
+
+PASS 4 independently generated synthetic wallet and consensus keys, 4 valid equal gentx; supply 4800 test TEV; 28-day evidence

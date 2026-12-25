@@ -1,0 +1,138 @@
+{
+  "chain": "tevra-validator-onboarding-lab-1",
+  "scope": "four distinct local processes; synthetic funds; not independent operators",
+  "checks": [
+    {
+      "step": "fresh isolated genesis validated",
+      "nodes": 4,
+      "initial_stake_tev": 1000,
+      "unbonding_days": 21,
+      "evidence_days": 28,
+      "genesis_sha256": "0928d2d0a33a6f6ae6575d45ea995b4cf028bb1a205b62a601bae2b1f2394005"
+    },
+    {
+      "step": "all four running and same block",
+      "height": 1,
+      "hash": "398274805200374BD5271658485E37D0BC01A78EBF73DA1A0257332C34D851E4",
+      "initial_powers": [
+        {
+          "address": "9B3A2DC41F575A80F5DA8AF6F21CAE3518BC5E46",
+          "power": 1000
+        }
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 1,
+      "tx": {
+        "txhash": "74834262B5ACD754D4C6F17989C533C1D3C6216A100C4DB8D63720C617BAA4FD",
+        "height": 2
+      },
+      "powers": [
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 2,
+      "tx": {
+        "txhash": "F9A92C3B8A2570CCC4A8BC9878E5AA543F1FBCEFADB4AC15FB0A4A3A2021C4B3",
+        "height": 4
+      },
+      "powers": [
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 3,
+      "tx": {
+        "txhash": "57B10CD515F4558D46B94B0D48299CF88858923442A997B9BD0EA684C18A0E50",
+        "height": 6
+      },
+      "powers": [
+        1000,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 1,
+      "tx": {
+        "txhash": "05F24580C03CF2ED3CB43194C5BD534D228F35255F8DF76AF5B100C395871F08",
+        "height": 8
+      },
+      "powers": [
+        1000,
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 2,
+      "tx": {
+        "txhash": "57C2794DD18CBDA01863351D8651954420DE03F62A947A240B67B0458259D033",
+        "height": 10
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 3,
+      "tx": {
+        "txhash": "F36E00ECDB8D29024844B611AB2790E42CA58ED65AC5453A4EDAC77385652950",
+        "height": 12
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "four equal validators verified",
+      "height": 13,
+      "hash": "91FDECAF720545DF2984FD1ADC4AA968BE443E9D390E97E865B057144F70F52F",
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "bootstrap disconnected: other three finalized",
+      "before": 13,
+      "after": 16,
+      "hash": "78EC6B37BBE7B2FD3AAA0842A3F1F25DEF82FCFD7F473577344932B0AAB6976C"
+    },
+    {
+      "step": "bootstrap recovered and matched",
+      "height": 13,
+      "hash": "91FDECAF720545DF2984FD1ADC4AA968BE443E9D390E97E865B057144F70F52F"
+    },
+    {
+      "step": "two of four offline: chain safely stopped",
+      "height": 16
+    },
+    {
+      "step": "recovered quorum without history reset",
+      "height": 19,
+      "hash": "E0651BB8A1FE0C897EAB00BBADF069FE85C26685E16D3A7F8300F18203BC6E30"
+    }
+  ],
+  "result": "PASS"
+}
