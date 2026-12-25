@@ -1,0 +1,3 @@
+--- PASS: TestTEVRAPrunedBodyEvidenceHistory (0.01s)
+PASS
+ok  	github.com/cometbft/cometbft/evidence	0.026s

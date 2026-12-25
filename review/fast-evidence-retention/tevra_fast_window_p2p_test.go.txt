@@ -1,0 +1,56 @@
+package evidence_test
+
+import (
+	"testing"
+	"time"
+
+	cfg "github.com/cometbft/cometbft/config"
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	sm "github.com/cometbft/cometbft/state"
+	"github.com/cometbft/cometbft/types"
+	"github.com/stretchr/testify/require"
+)
+
+// Two actual CometBFT evidence reactors / P2P switches, synthetic historical
+// states; the small block window is intentional so no million-block fixture
+// needs to be generated. The cryptographic proof uses an ephemeral PQ key.
+func TestTEVRAFastEvidenceP2P(t *testing.T) {
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	pv := types.NewMockPVWithParams(&key, false, false)
+	stores := make([]sm.Store, 2)
+	const height int64 = 30
+	for i := range stores {
+		stores[i] = initializeValidatorState(pv, height)
+		st, err := stores[i].Load()
+		require.NoError(t, err)
+		st.LastBlockTime = defaultEvidenceTime.Add(10 * time.Minute)
+		st.ConsensusParams.Evidence.MaxAgeNumBlocks = 20
+		st.ConsensusParams.Evidence.MaxAgeDuration = 28 * 24 * time.Hour
+		st.ConsensusParams.Evidence.MaxBytes = 65536
+		require.NoError(t, stores[i].Save(st))
+	}
+	reactors, pools := makeAndConnectReactorsAndPools(cfg.TestConfig(), stores)
+	defer func() {
+		for _, r := range reactors {
+			_ = r.Switch.Stop()
+		}
+	}()
+	for _, r := range reactors {
+		for _, p := range r.Switch.Peers().Copy() {
+			p.Set(types.PeerStateKey, peerState{height + 1})
+		}
+	}
+	ev, err := types.NewMockDuplicateVoteEvidenceWithValidator(1, defaultEvidenceTime, pv, evidenceChainID)
+	require.NoError(t, err)
+	require.NoError(t, pools[0].AddEvidence(ev))
+	require.Eventually(t, func() bool {
+		pending, _ := pools[1].PendingEvidence(65536)
+		return len(pending) == 1 && string(pending[0].Hash()) == string(ev.Hash())
+	}, 3*time.Second, 30*time.Millisecond, "valid older PQ proof never arrived at peer")
+	require.Len(t, reactors[0].Switch.Peers().Copy(), 1)
+	// Repeated delivery must not duplicate the pending entry.
+	require.NoError(t, pools[1].AddEvidence(ev))
+	pending, _ := pools[1].PendingEvidence(65536)
+	require.Len(t, pending, 1)
+}

@@ -1,0 +1,63 @@
+package evidence
+
+import (
+	"testing"
+	"time"
+
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	"github.com/cometbft/cometbft/libs/log"
+	p2pmocks "github.com/cometbft/cometbft/p2p/mocks"
+	sm "github.com/cometbft/cometbft/state"
+	"github.com/cometbft/cometbft/types"
+	"github.com/stretchr/testify/require"
+)
+
+type tevraPeerHeight int64
+
+func (h tevraPeerHeight) GetHeight() int64 { return int64(h) }
+
+// Actual reactor prepareEvidenceMessage on synthetic committed states and an
+// ephemeral real ML-DSA-65 proof. No live chain / production key.
+func TestTEVRAFastEvidenceRelay(t *testing.T) {
+	const chain = "tevra-fast-evidence-lab"
+	origin := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	pv := types.NewMockPVWithParams(&key, false, false)
+	ev, err := types.NewMockDuplicateVoteEvidenceWithValidator(1, origin, pv, chain)
+	require.NoError(t, err)
+	pk, err := pv.GetPubKey()
+	require.NoError(t, err)
+	require.NoError(t, ev.ValidateBasic())
+	require.NoError(t, VerifyDuplicateVote(ev, chain, types.NewValidatorSet([]*types.Validator{types.NewValidator(pk, 10)})))
+	params := types.DefaultConsensusParams()
+	params.Evidence.MaxAgeNumBlocks = 806400
+	params.Evidence.MaxAgeDuration = 28 * 24 * time.Hour
+	for _, tc := range []struct {
+		name        string
+		local, peer int64
+		age         time.Duration
+		relay       bool
+	}{
+		{"fast-block-in-unbonding", 1000000, 1000001, 20 * 24 * time.Hour, true},
+		{"fast-block-at-time-boundary", 1000000, 1000001, 28 * 24 * time.Hour, true},
+		{"fast-block-expired", 1000000, 1000001, 28*24*time.Hour + time.Second, false},
+		{"older-peer-within-window", 1000000, 900000, 20 * 24 * time.Hour, true},
+		{"peer-ahead-unknown-time", 1000000, 1000002, 20 * 24 * time.Hour, false},
+		{"peer-behind-infraction", 1000000, 1, 20 * 24 * time.Hour, false},
+		{"old-in-time-only", 500000, 500001, 29 * 24 * time.Hour, true},
+		{"ordinary", 100, 101, time.Minute, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := &Pool{state: sm.State{ChainID: chain, LastBlockHeight: tc.local, LastBlockTime: origin.Add(tc.age), ConsensusParams: *params}, logger: log.NewNopLogger()}
+			r := NewReactor(pool)
+			peer := &p2pmocks.Peer{}
+			peer.On("Get", types.PeerStateKey).Return(tevraPeerHeight(tc.peer))
+			got := r.prepareEvidenceMessage(peer, ev)
+			require.Equal(t, tc.relay, len(got) == 1)
+			if tc.relay {
+				require.Equal(t, ev.Hash(), got[0].Hash())
+			}
+		})
+	}
+}

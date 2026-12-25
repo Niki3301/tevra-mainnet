@@ -1,0 +1,4 @@
+ok  	tevra/app	0.060s
+ok  	tevra/x/continuity	11.171s
+ok  	tevra/x/continuity/state	16.071s
+?   	tevra/x/continuity/types	[no test files]

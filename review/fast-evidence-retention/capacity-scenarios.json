@@ -1,0 +1,65 @@
+[
+  {
+    "validators": 1,
+    "block_seconds": 1,
+    "retained_blocks": 2419200,
+    "raw_signature_bytes": 8005132800,
+    "raw_signature_GB": 8.005
+  },
+  {
+    "validators": 1,
+    "block_seconds": 3,
+    "retained_blocks": 806400,
+    "raw_signature_bytes": 2668377600,
+    "raw_signature_GB": 2.668
+  },
+  {
+    "validators": 1,
+    "block_seconds": 6,
+    "retained_blocks": 806400,
+    "raw_signature_bytes": 2668377600,
+    "raw_signature_GB": 2.668
+  },
+  {
+    "validators": 4,
+    "block_seconds": 1,
+    "retained_blocks": 2419200,
+    "raw_signature_bytes": 32020531200,
+    "raw_signature_GB": 32.021
+  },
+  {
+    "validators": 4,
+    "block_seconds": 3,
+    "retained_blocks": 806400,
+    "raw_signature_bytes": 10673510400,
+    "raw_signature_GB": 10.674
+  },
+  {
+    "validators": 4,
+    "block_seconds": 6,
+    "retained_blocks": 806400,
+    "raw_signature_bytes": 10673510400,
+    "raw_signature_GB": 10.674
+  },
+  {
+    "validators": 7,
+    "block_seconds": 1,
+    "retained_blocks": 2419200,
+    "raw_signature_bytes": 56035929600,
+    "raw_signature_GB": 56.036
+  },
+  {
+    "validators": 7,
+    "block_seconds": 3,
+    "retained_blocks": 806400,
+    "raw_signature_bytes": 18678643200,
+    "raw_signature_GB": 18.679
+  },
+  {
+    "validators": 7,
+    "block_seconds": 6,
+    "retained_blocks": 806400,
+    "raw_signature_bytes": 18678643200,
+    "raw_signature_GB": 18.679
+  }
+]

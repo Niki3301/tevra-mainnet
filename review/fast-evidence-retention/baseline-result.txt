@@ -1,0 +1,5 @@
+        	Messages:   	valid older PQ proof never arrived at peer
+--- FAIL: TestTEVRAFastEvidenceP2P (3.01s)
+FAIL
+FAIL	github.com/cometbft/cometbft/evidence	3.021s
+FAIL

@@ -1,0 +1,210 @@
+{
+  "chain": "tevra-fast-evidence-full-node-lab-1",
+  "scope": "four distinct local processes; synthetic funds; not independent operators",
+  "checks": [
+    {
+      "step": "fresh isolated genesis validated",
+      "nodes": 4,
+      "initial_stake_tev": 1000,
+      "unbonding_days": 21,
+      "evidence_days": 28,
+      "genesis_sha256": "f7d13acea006d1ba75258486b15725a5f9e8ef87c6023f43d2b7ed810c754e80"
+    },
+    {
+      "step": "all four running and same block",
+      "height": 1,
+      "hash": "D8EF2839A3F4127041772CDCC6A27298026F34F96AFB07D6490985CB0194DE6E",
+      "initial_powers": [
+        {
+          "address": "04E9D659D35AB3648359DE7A896C6788A35078B5",
+          "power": 1000
+        }
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 1,
+      "tx": {
+        "txhash": "658BB3D88B153C603CCD368D306C27C90946CBDE714D2FA83B873BFD26B26412",
+        "height": 2
+      },
+      "powers": [
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 2,
+      "tx": {
+        "txhash": "4E2590CB3DD895460B718CA8E68E14303A57B8677A28F99BE4D0D37F9C276754",
+        "height": 4
+      },
+      "powers": [
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 3,
+      "tx": {
+        "txhash": "E378817230B804C19F3E4C2DD0987EC3E24C42B92BDCBDCC43D87D9A00DA965C",
+        "height": 6
+      },
+      "powers": [
+        1000,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 1,
+      "tx": {
+        "txhash": "1B9D3B32AE48DCD90E3B93F8FA01184A1B2D8ED9982F8C296197FC694013A563",
+        "height": 8
+      },
+      "powers": [
+        1000,
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 2,
+      "tx": {
+        "txhash": "9A98B87A6BA287114BBCE0507A4EDD1C04B8E16DDECC2F7154C643395ADAA321",
+        "height": 10
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 3,
+      "tx": {
+        "txhash": "025B94F4B390202C44498A3766A5291EEEB24AB9A5F18C95F25454F10330AA37",
+        "height": 12
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "four equal validators verified",
+      "height": 13,
+      "hash": "7E53325D1CEC47F21812A76A5760ED8F002E61E662435BCB3377F7660E7867BB",
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "real archive preflight passed",
+      "node": 0,
+      "check": {
+        "chain": "tevra-fast-evidence-full-node-lab-1",
+        "height": 13,
+        "anchor": "7E53325D1CEC47F21812A76A5760ED8F002E61E662435BCB3377F7660E7867BB",
+        "earliest": 1,
+        "required_from": 1,
+        "blocks_minimum_at_anchor": 13,
+        "evidence_duration_days": 28.0,
+        "evidence_block_window": 806400,
+        "min_retain_blocks": 0,
+        "history_sample": "pass",
+        "policy": "PASS_NO_SDK_PRUNING",
+        "note": "Sample check only, no pruning authorization; check storage, external pruning, and all history separately."
+      }
+    },
+    {
+      "step": "real archive preflight passed",
+      "node": 1,
+      "check": {
+        "chain": "tevra-fast-evidence-full-node-lab-1",
+        "height": 13,
+        "anchor": "7E53325D1CEC47F21812A76A5760ED8F002E61E662435BCB3377F7660E7867BB",
+        "earliest": 1,
+        "required_from": 1,
+        "blocks_minimum_at_anchor": 13,
+        "evidence_duration_days": 28.0,
+        "evidence_block_window": 806400,
+        "min_retain_blocks": 0,
+        "history_sample": "pass",
+        "policy": "PASS_NO_SDK_PRUNING",
+        "note": "Sample check only, no pruning authorization; check storage, external pruning, and all history separately."
+      }
+    },
+    {
+      "step": "real archive preflight passed",
+      "node": 2,
+      "check": {
+        "chain": "tevra-fast-evidence-full-node-lab-1",
+        "height": 13,
+        "anchor": "7E53325D1CEC47F21812A76A5760ED8F002E61E662435BCB3377F7660E7867BB",
+        "earliest": 1,
+        "required_from": 1,
+        "blocks_minimum_at_anchor": 13,
+        "evidence_duration_days": 28.0,
+        "evidence_block_window": 806400,
+        "min_retain_blocks": 0,
+        "history_sample": "pass",
+        "policy": "PASS_NO_SDK_PRUNING",
+        "note": "Sample check only, no pruning authorization; check storage, external pruning, and all history separately."
+      }
+    },
+    {
+      "step": "real archive preflight passed",
+      "node": 3,
+      "check": {
+        "chain": "tevra-fast-evidence-full-node-lab-1",
+        "height": 13,
+        "anchor": "7E53325D1CEC47F21812A76A5760ED8F002E61E662435BCB3377F7660E7867BB",
+        "earliest": 1,
+        "required_from": 1,
+        "blocks_minimum_at_anchor": 13,
+        "evidence_duration_days": 28.0,
+        "evidence_block_window": 806400,
+        "min_retain_blocks": 0,
+        "history_sample": "pass",
+        "policy": "PASS_NO_SDK_PRUNING",
+        "note": "Sample check only, no pruning authorization; check storage, external pruning, and all history separately."
+      }
+    },
+    {
+      "step": "bootstrap disconnected: other three finalized",
+      "before": 13,
+      "after": 16,
+      "hash": "A324A5167BD6992F300C63EA34C23BA5C2875552F2D19402995BC4B45E395889"
+    },
+    {
+      "step": "bootstrap recovered and matched",
+      "height": 13,
+      "hash": "7E53325D1CEC47F21812A76A5760ED8F002E61E662435BCB3377F7660E7867BB"
+    },
+    {
+      "step": "two of four offline: chain safely stopped",
+      "height": 16
+    },
+    {
+      "step": "recovered quorum without history reset",
+      "height": 19,
+      "hash": "0D616B686B02EF14E34BBDC5C26CE080F47DC16482DA2189FE72CD13276AE80C"
+    }
+  ],
+  "result": "PASS"
+}

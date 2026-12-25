@@ -1,0 +1,24 @@
+Original relay regression reproduced
+patching file evidence/reactor.go
+ok  	github.com/cometbft/cometbft/evidence	1.007s
+test_block_time_boundary_is_inclusive (test_history_guard.HistoryPolicy.test_block_time_boundary_is_inclusive) ... ok
+test_budget (test_history_guard.HistoryPolicy.test_budget) ... ok
+test_fast_blocks (test_history_guard.HistoryPolicy.test_fast_blocks) ... ok
+test_known_older_history_passes (test_history_guard.HistoryPolicy.test_known_older_history_passes) ... ok
+test_nanosecond_timestamp (test_history_guard.HistoryPolicy.test_nanosecond_timestamp) ... ok
+test_non_one_initial (test_history_guard.HistoryPolicy.test_non_one_initial) ... ok
+test_pruned_block_window_fails (test_history_guard.HistoryPolicy.test_pruned_block_window_fails) ... ok
+test_pruned_time_window_fails (test_history_guard.HistoryPolicy.test_pruned_time_window_fails) ... ok
+test_reject_remote_rpc (test_history_guard.HistoryPolicy.test_reject_remote_rpc) ... ok
+test_slow_blocks (test_history_guard.HistoryPolicy.test_slow_blocks) ... ok
+test_young_network (test_history_guard.HistoryPolicy.test_young_network) ... ok
+test_full_rpc_guard (test_history_guard.LocalRPCFixture.test_full_rpc_guard) ... ok
+test_history_changed_while_checking (test_history_guard.LocalRPCFixture.test_history_changed_while_checking) ... ok
+test_missing_validator_history_holds (test_history_guard.LocalRPCFixture.test_missing_validator_history_holds) ... ok
+test_positive_pruning_holds (test_history_guard.LocalRPCFixture.test_positive_pruning_holds) ... ok
+test_wrong_chain_holds (test_history_guard.LocalRPCFixture.test_wrong_chain_holds) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 3.141s
+
+OK

@@ -1,0 +1,56 @@
+--- a/evidence/reactor.go
++++ b/evidence/reactor.go
+@@ -179,30 +179,29 @@
+ 		return nil
+ 	}
+ 
+-	// NOTE: We only send evidence to peers where
+-	// peerHeight - maxAge < evidenceHeight < peerHeight
+-	var (
+-		peerHeight   = peerState.GetHeight()
+-		params       = evR.evpool.State().ConsensusParams.Evidence
+-		ageNumBlocks = peerHeight - evHeight
+-	)
+-
+-	if peerHeight <= evHeight { // peer is behind. sleep while he catches up
+-		return nil
+-	} else if ageNumBlocks > params.MaxAgeNumBlocks { // evidence is too old relative to the peer, skip
+-
+-		// NOTE: if evidence is too old for an honest peer, then we're behind and
+-		// either it already got committed or it never will!
+-		evR.Logger.Info("Not sending peer old evidence",
+-			"peerHeight", peerHeight,
+-			"evHeight", evHeight,
+-			"maxAgeNumBlocks", params.MaxAgeNumBlocks,
+-			"lastBlockTime", evR.evpool.State().LastBlockTime,
+-			"maxAgeDuration", params.MaxAgeDuration,
+-			"peer", peer,
+-		)
+-
+-		return nil
++	// The peer's consensus height is the next height, not its committed
++	// height. For an older proof, use only our authenticated committed
++	// chain time, never an untrusted peer timestamp or wall clock.
++	peerHeight := peerState.GetHeight()
++	if peerHeight <= evHeight {
++		return nil // peer has not committed the infraction block
++	}
++	state := evR.evpool.State()
++	params := state.ConsensusParams.Evidence
++	if peerHeight-evHeight > params.MaxAgeNumBlocks {
++		// When the peer is ahead and its committed time is unknown,
++		// defer reporting older evidence until our node catches up.
++		// Sending expired evidence could disconnect honest peers.
++		if peerHeight-1 > state.LastBlockHeight {
++			return nil
++		}
++		// A synchronized/behind peer cannot have a later committed
++		// time than our own. If our locally verified pending proof
++		// remains valid under BOTH thresholds, it is safe to relay.
++		if IsEvidenceExpired(state.LastBlockHeight, state.LastBlockTime,
++			evHeight, ev.Time(), params) {
++			return nil
++		}
+ 	}
+ 
+ 	// send evidence

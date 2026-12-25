@@ -1,0 +1,91 @@
+package evidence_test
+
+import (
+	"testing"
+	"time"
+
+	dbm "github.com/cometbft/cometbft-db"
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	"github.com/cometbft/cometbft/evidence"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	"github.com/cometbft/cometbft/store"
+	"github.com/cometbft/cometbft/types"
+	"github.com/cometbft/cometbft/version"
+	"github.com/stretchr/testify/require"
+)
+
+// Actual in-memory CometBFT block and state stores. The synthetic time/height
+// window is scaled for a small test. No production data is used.
+func TestTEVRAPrunedBodyEvidenceHistory(t *testing.T) {
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	pv := types.NewMockPVWithParams(&key, false, false)
+	pk, err := pv.GetPubKey()
+	require.NoError(t, err)
+	const height int64 = 30
+	ss := initializeValidatorState(pv, height)
+	st, err := ss.Load()
+	require.NoError(t, err)
+	st.LastBlockTime = defaultEvidenceTime.Add(30 * time.Minute)
+	st.ConsensusParams.Evidence.MaxAgeNumBlocks = 20
+	st.ConsensusParams.Evidence.MaxAgeDuration = 28 * 24 * time.Hour
+	st.ConsensusParams.Evidence.MaxBytes = 65536
+	require.NoError(t, ss.Save(st))
+	bs := store.NewBlockStore(dbm.NewMemDB())
+	last := &types.Commit{}
+	for h := int64(1); h <= height; h++ {
+		block, err := st.MakeBlock(h, nil, last, nil, pk.Address())
+		require.NoError(t, err)
+		block.Time = defaultEvidenceTime.Add(time.Duration(h) * time.Minute)
+		block.Version.Block = version.BlockProtocol
+		parts, err := block.MakePartSet(types.BlockPartSizeBytes)
+		require.NoError(t, err)
+		bid := types.BlockID{Hash: block.Hash(), PartSetHeader: parts.Header()}
+		vote := &types.Vote{Type: cmtproto.PrecommitType, Height: h, Round: 0, BlockID: bid, Timestamp: block.Time, ValidatorAddress: pk.Address(), ValidatorIndex: 0}
+		proto := vote.ToProto()
+		require.NoError(t, pv.SignVote(evidenceChainID, proto))
+		last = &types.Commit{Height: h, Round: 0, BlockID: bid, Signatures: []types.CommitSig{{BlockIDFlag: types.BlockIDFlagCommit, ValidatorAddress: pk.Address(), Timestamp: block.Time, Signature: proto.Signature}}}
+		bs.SaveBlock(block, parts, last)
+	}
+	// Proof is valid by time despite infraction being older than block count.
+	ev, err := types.NewMockDuplicateVoteEvidenceWithValidator(1, defaultEvidenceTime.Add(time.Minute), pv, evidenceChainID)
+	require.NoError(t, err)
+	require.False(t, evidence.IsEvidenceExpired(height, st.LastBlockTime, ev.Height(), ev.Time(), st.ConsensusParams.Evidence))
+	pruned, floor, err := bs.PruneBlocks(20, st)
+	require.NoError(t, err)
+	require.EqualValues(t, 19, pruned)
+	require.EqualValues(t, 1, floor)
+	require.NoError(t, ss.PruneStates(1, 20, floor))
+	require.Nil(t, bs.LoadBlock(1), "full block body should be pruned")
+	require.NotNil(t, bs.LoadBlockMeta(1), "header still required")
+	require.NotNil(t, bs.LoadBlockCommit(1), "commit still required")
+	_, err = ss.LoadValidators(1)
+	require.NoError(t, err)
+	pool, err := evidence.NewPool(dbm.NewMemDB(), ss, bs)
+	require.NoError(t, err)
+	require.NoError(t, pool.AddEvidence(ev), "older genuine PQ evidence must still verify")
+	pending, _ := pool.PendingEvidence(65536)
+	require.Len(t, pending, 1)
+	// Another pruning pass while evidence remains valid must preserve
+	// the historical header, commit and validator set from the first pass.
+	_, floorAgain, err := bs.PruneBlocks(25, st)
+	require.NoError(t, err)
+	require.NoError(t, ss.PruneStates(20, 25, floorAgain))
+	require.NotNil(t, bs.LoadBlockMeta(1))
+	require.NotNil(t, bs.LoadBlockCommit(1))
+	_, err = ss.LoadValidators(1)
+	require.NoError(t, err)
+	poolAgain, err := evidence.NewPool(dbm.NewMemDB(), ss, bs)
+	require.NoError(t, err)
+	require.NoError(t, poolAgain.AddEvidence(ev))
+	// Illustrate why body pruning is not proof of bounded historical metadata:
+	// subsequent pruning starts at the latest full-block base. Previously
+	// retained old metadata survives after its evidence validity has ended.
+	st.LastBlockTime = defaultEvidenceTime.Add(29 * 24 * time.Hour)
+	require.True(t, evidence.IsEvidenceExpired(height, st.LastBlockTime, ev.Height(), ev.Time(), st.ConsensusParams.Evidence))
+	_, floor2, err := bs.PruneBlocks(30, st)
+	require.NoError(t, err)
+	require.NoError(t, ss.PruneStates(25, 30, floor2))
+	require.NotNil(t, bs.LoadBlockMeta(1), "known retained-header cleanup gap: do not claim bounded disk growth")
+	require.NotNil(t, bs.LoadBlockCommit(1))
+}
