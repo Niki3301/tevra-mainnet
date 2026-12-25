@@ -1,0 +1,373 @@
+{
+  "chain": "tevra-archive-lab-1",
+  "scope": "four local processes; HTTP replicas serve each real RPC history with simulated partition/corruption; not independent operators",
+  "node_binary_sha256": "0f267e76774a41771f5f587cb2a125ceebba76dc3ae931865e68953dc9fe1809",
+  "restore_sha256": "4dcb2a4f028be30cc5791df15139d79d5c9acc10b9b55a3fa98879d01d608932",
+  "verifier_sha256": "5a147bc2a8e268b206f20d8f99acbf56b0dc5ef52b7239131a263fd910857e46",
+  "checks": [
+    {
+      "step": "fresh isolated genesis validated",
+      "nodes": 4,
+      "initial_stake_tev": 1000,
+      "unbonding_days": 21,
+      "evidence_days": 28,
+      "genesis_sha256": "ead4903f195a4423c3c53f263d5c0d2435160a4e04e0d6c96d0ade154c9d9f86"
+    },
+    {
+      "step": "all four running and same block",
+      "height": 1,
+      "hash": "988666B34AC389188B17915995C038412A8F5EC6B6D8B44ED36DE37931185CC9",
+      "initial_powers": [
+        {
+          "address": "CDFB02075E7CC66872B58A68C8743B89F7DA1E15",
+          "power": 1000
+        }
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 1,
+      "tx": {
+        "txhash": "43DEA19D8F211369FE5E8151EF842196033E8A7008D17DDC38D52C4F31BEC081",
+        "height": 2
+      },
+      "powers": [
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 2,
+      "tx": {
+        "txhash": "6987581CD45906F6CC54FF6F77EF617B571A4677772BD49D22E0F99E3E03066A",
+        "height": 4
+      },
+      "powers": [
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 3,
+      "tx": {
+        "txhash": "8883F1A0E57CBA4CF4F6D1E01446A75061A9DB9BDC273CDCBF9B37D9C3BF77B6",
+        "height": 6
+      },
+      "powers": [
+        1000,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 1,
+      "tx": {
+        "txhash": "5B00E2807D9B03B61337C93F72A13C487DDF532E83719993B7198DB4AE83BA43",
+        "height": 8
+      },
+      "powers": [
+        1000,
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 2,
+      "tx": {
+        "txhash": "16776E0AF7CE64203E6FC50D5CF25B06C76250684F51D8844DA90D1F1B16EFB2",
+        "height": 10
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 3,
+      "tx": {
+        "txhash": "D6FBCEB02CA0A01C43FF637421D573C788EB336FCFDE1A7899A2B001D7238AEB",
+        "height": 12
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "four equal validators verified",
+      "height": 13,
+      "hash": "B40DBE02CACA169A96DC95C4635FBAE0898807748C82C8754D4C8B8A747D76B7",
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "real signed bank payment confirmed",
+      "tx": {
+        "txhash": "C79FED611B7DD3D08C56C10877D48E240FCC1EF3F6D539FA252F10CA6F5BBACF",
+        "height": 14
+      },
+      "amount_tev": 3
+    },
+    {
+      "step": "four live RPC archives captured",
+      "first": 1,
+      "last": 18,
+      "anchors": [
+        "988666B34AC389188B17915995C038412A8F5EC6B6D8B44ED36DE37931185CC9",
+        "B0E8F74AA90D37674C2986D4F0B2EF02B763EE0D03B920D3931C531C9680DF25"
+      ],
+      "transaction_bodies": 7
+    },
+    {
+      "step": "pinned original account and supply query",
+      "height": 17,
+      "balances": {
+        "tev19v28w72vs27ptt2c4qx2khslmztlcr0qc2qc9e": "196997000",
+        "tev1x0tw2dl2e48u60dagd4630cmt9qwr2u5h7me2y": "202994461",
+        "tev1l2m587t0ew4lpcvlwl5mx6pmkshscvjxsp4sfx": "199994424",
+        "tev1prqmv93wxkp480qrupdpv250uw6xvevswc3al4": "199994323"
+      },
+      "supply": "4800000000",
+      "app_hash": "78ED94FE55906463908CC929E8564279FD5D2E35D40475F2FB4FB76D551BCF7A",
+      "block_hash": "F426D5FD711D16B965861E09F275C491D6FF7A7AE0D2F5C3C8132102C6F28A28"
+    },
+    {
+      "step": "distributed-recovery",
+      "result": {
+        "bytes": 770136,
+        "chain": "tevra-archive-lab-1",
+        "end_hash": "B0E8F74AA90D37674C2986D4F0B2EF02B763EE0D03B920D3931C531C9680DF25",
+        "first": 1,
+        "last": 18,
+        "rejected_attempts": {
+          "replica-0": 18,
+          "replica-1": 12,
+          "replica-2": 6
+        },
+        "scope": "historical committed blocks; not application replay, current-state verification or proof of independent operators",
+        "source_blocks": {
+          "replica-1": 6,
+          "replica-2": 6,
+          "replica-3": 6
+        },
+        "start_hash": "988666B34AC389188B17915995C038412A8F5EC6B6D8B44ED36DE37931185CC9",
+        "transactions_in_verified_bodies": 7,
+        "verified_blocks": 18
+      }
+    },
+    {
+      "step": "corrupt-replica-offline-recovery",
+      "result": {
+        "bytes": 770136,
+        "chain": "tevra-archive-lab-1",
+        "end_hash": "B0E8F74AA90D37674C2986D4F0B2EF02B763EE0D03B920D3931C531C9680DF25",
+        "first": 1,
+        "last": 18,
+        "rejected_attempts": {
+          "replica-0": 18,
+          "replica-1": 12,
+          "replica-2": 6
+        },
+        "scope": "historical committed blocks; not application replay, current-state verification or proof of independent operators",
+        "source_blocks": {
+          "replica-1": 6,
+          "replica-2": 6,
+          "replica-3": 6
+        },
+        "start_hash": "988666B34AC389188B17915995C038412A8F5EC6B6D8B44ED36DE37931185CC9",
+        "transactions_in_verified_bodies": 7,
+        "verified_blocks": 18
+      }
+    },
+    {
+      "step": "restored-from-genesis",
+      "result": {
+        "chain": "tevra-archive-lab-1",
+        "checkpoint_hash": "B0E8F74AA90D37674C2986D4F0B2EF02B763EE0D03B920D3931C531C9680DF25",
+        "executed_transactions": 7,
+        "genesis_sha256": "ead4903f195a4423c3c53f263d5c0d2435160a4e04e0d6c96d0ade154c9d9f86",
+        "history": [
+          {
+            "app_hash": "BC1798A0A879215E7741760085C85B2350A5FF1BCE90D18FC349E893ACFC5E52",
+            "height": 1,
+            "tx_codes": [],
+            "validators": 1
+          },
+          {
+            "app_hash": "CD6618AEEEDC19F756CEF9C8CEBF238A640F3B2AB19428F82EF78A972D08735A",
+            "height": 2,
+            "tx_codes": [
+              0
+            ],
+            "validators": 1
+          },
+          {
+            "app_hash": "8ADB4C2A7BA917D020FACEBCDC1F4B980FF2396E4D09E6C6BEAE71525948F717",
+            "height": 3,
+            "tx_codes": [],
+            "validators": 2
+          },
+          {
+            "app_hash": "77D5E4FB45224698E90E5BA89A48FF6B40150AA2D85AFD5F70446F3EA8A86661",
+            "height": 4,
+            "tx_codes": [
+              0
+            ],
+            "validators": 2
+          },
+          {
+            "app_hash": "4FA9B610CAFC23924CED038B76312191E599943CDFF71E0B89F00E757B29DE68",
+            "height": 5,
+            "tx_codes": [],
+            "validators": 3
+          },
+          {
+            "app_hash": "1D1C764E709C61D6B96EA2D6C516A11B2EA04DD7BE195FFA7691F3DFAFC8BD89",
+            "height": 6,
+            "tx_codes": [
+              0
+            ],
+            "validators": 3
+          },
+          {
+            "app_hash": "5EAB9CBD7F5F5D37DFCCEB65B39AAFDBC04D819B7CCC3E7CCB7AAAEA39CC9055",
+            "height": 7,
+            "tx_codes": [],
+            "validators": 4
+          },
+          {
+            "app_hash": "137F7C4C4EF557B95F2E557C70919D0D50F4C521F716B45E52E1864A01615547",
+            "height": 8,
+            "tx_codes": [
+              0
+            ],
+            "validators": 4
+          },
+          {
+            "app_hash": "3A514ACF86AD6D9C52F93CDF4B41946EE8B1A781847094521712EA30F0AD6C8D",
+            "height": 9,
+            "tx_codes": [],
+            "validators": 4
+          },
+          {
+            "app_hash": "60CE37B83F11840A5C0B30FE14FB073F867EC904A077AAE5692B7E96C120828D",
+            "height": 10,
+            "tx_codes": [
+              0
+            ],
+            "validators": 4
+          },
+          {
+            "app_hash": "A901270473F133E3EF50BBACCAE3C8DFB99D95D3AEC43268FD26FFD591F4FFFC",
+            "height": 11,
+            "tx_codes": [],
+            "validators": 4
+          },
+          {
+            "app_hash": "D6208C1148918931FE92FCD30332538DE2DF2A5A1B971A3EEB6F44290D8F3E2C",
+            "height": 12,
+            "tx_codes": [
+              0
+            ],
+            "validators": 4
+          },
+          {
+            "app_hash": "F6D275E8D0117271C8068DF5DCCDA5F0BA54B856508984F737D3C5DA1FA417EF",
+            "height": 13,
+            "tx_codes": [],
+            "validators": 4
+          },
+          {
+            "app_hash": "B07BC1DB42964605039E0D5BDD192AC12107B6C1701FEBF3EA39DEABE44035AA",
+            "height": 14,
+            "tx_codes": [
+              0
+            ],
+            "validators": 4
+          },
+          {
+            "app_hash": "00310FF38D33D30BA52D22A054DC61C79E1765F4722C333E36C33620D384388D",
+            "height": 15,
+            "tx_codes": [],
+            "validators": 4
+          },
+          {
+            "app_hash": "AE01750F76D1B141615E6DBEB3D13839C9B751AD86B480CBD49C867B1E0C20B4",
+            "height": 16,
+            "tx_codes": [],
+            "validators": 4
+          },
+          {
+            "app_hash": "78ED94FE55906463908CC929E8564279FD5D2E35D40475F2FB4FB76D551BCF7A",
+            "height": 17,
+            "tx_codes": [],
+            "validators": 4
+          }
+        ],
+        "restored_height": 17,
+        "scope": "synthetic chain; no validator key, no transaction index reconstruction, state and block DB replay",
+        "validator_count": 4,
+        "verified_app_hash": "78ED94FE55906463908CC929E8564279FD5D2E35D40475F2FB4FB76D551BCF7A",
+        "verified_checkpoint_height": 18
+      }
+    },
+    {
+      "step": "isolated restored native observer restarted and queried",
+      "height": 17,
+      "app_hash": "78ED94FE55906463908CC929E8564279FD5D2E35D40475F2FB4FB76D551BCF7A",
+      "block_hash": "F426D5FD711D16B965861E09F275C491D6FF7A7AE0D2F5C3C8132102C6F28A28",
+      "balances": {
+        "tev19v28w72vs27ptt2c4qx2khslmztlcr0qc2qc9e": "196997000",
+        "tev1x0tw2dl2e48u60dagd4630cmt9qwr2u5h7me2y": "202994461",
+        "tev1l2m587t0ew4lpcvlwl5mx6pmkshscvjxsp4sfx": "199994424",
+        "tev1prqmv93wxkp480qrupdpv250uw6xvevswc3al4": "199994323"
+      },
+      "supply": "4800000000",
+      "validator_count": 4,
+      "original_nodes_stopped": true
+    },
+    {
+      "step": "tampered-body-rejected",
+      "rejected": true,
+      "reason": "height 17: wrong Header.DataHash. Expected 8A7DEAB2CC5EE003B6394337538A52B3198F1A6DDEB10C7DAF62FE1C9834B43B, got E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "step": "forged-signature-rejected",
+      "rejected": true,
+      "reason": "wrong signature (#0): [synthetic signature omitted]"
+    },
+    {
+      "step": "missing-block-rejected",
+      "rejected": true,
+      "reason": "height 2: open <temporary-archive>/000002-block.json: no such file or directory"
+    },
+    {
+      "step": "wrong-genesis-rejected",
+      "rejected": true,
+      "reason": "genesis digest mismatch"
+    },
+    {
+      "step": "wrong-final-checkpoint-rejected",
+      "rejected": true,
+      "reason": "wrong trusted final checkpoint"
+    }
+  ],
+  "result": "PASS",
+  "publication_note": "Temporary path and long rejected synthetic signature omitted; outcomes unchanged."
+}

@@ -1,0 +1,305 @@
+// Laboratory-only replay from pinned genesis and archived committed blocks.
+// No network, signer, user key or existing node database.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	sdklog "cosmossdk.io/log/v2"
+	cmtdb "github.com/cometbft/cometbft-db"
+	"github.com/cometbft/cometbft/consensus"
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	cmtjson "github.com/cometbft/cometbft/libs/json"
+	cmtlog "github.com/cometbft/cometbft/libs/log"
+	"github.com/cometbft/cometbft/mempool"
+	"github.com/cometbft/cometbft/proxy"
+	rpc "github.com/cometbft/cometbft/rpc/core/types"
+	sm "github.com/cometbft/cometbft/state"
+	"github.com/cometbft/cometbft/store"
+	t "github.com/cometbft/cometbft/types"
+	sdkdb "github.com/cosmos/cosmos-db"
+	"github.com/cosmos/cosmos-sdk/server"
+	genutil "github.com/cosmos/cosmos-sdk/x/genutil/types"
+	"github.com/spf13/viper"
+	"tevra/app"
+)
+
+const chain = "tevra-archive-lab-1"
+
+func bounded(path string, limit int64) ([]byte, error) {
+	f, e := os.Open(path)
+	if e != nil {
+		return nil, e
+	}
+	defer f.Close()
+	st, e := f.Stat()
+	if e != nil || !st.Mode().IsRegular() {
+		return nil, errors.New("not a regular input file")
+	}
+	b, e := io.ReadAll(io.LimitReader(f, limit+1))
+	if e != nil {
+		return nil, e
+	}
+	if int64(len(b)) > limit {
+		return nil, errors.New("input too large")
+	}
+	return b, nil
+}
+func read(path string, obj any) error {
+	b, e := bounded(path, 4<<20)
+	if e != nil {
+		return e
+	}
+	var env struct {
+		Result json.RawMessage
+		Error  json.RawMessage
+	}
+	if e = json.Unmarshal(b, &env); e != nil {
+		return e
+	}
+	if len(env.Result) == 0 || bytes.Equal(env.Result, []byte("null")) || (len(env.Error) > 0 && !bytes.Equal(env.Error, []byte("null"))) {
+		return errors.New("invalid RPC tuple")
+	}
+	return cmtjson.Unmarshal(env.Result, obj)
+}
+func load(dir string, h int64) (rpc.ResultCommit, rpc.ResultBlock, error) {
+	var c rpc.ResultCommit
+	var b rpc.ResultBlock
+	if e := read(filepath.Join(dir, fmt.Sprintf("%06d-commit.json", h)), &c); e != nil {
+		return c, b, e
+	}
+	if e := read(filepath.Join(dir, fmt.Sprintf("%06d-block.json", h)), &b); e != nil {
+		return c, b, e
+	}
+	if !c.CanonicalCommit || c.Header == nil || c.Commit == nil || c.Height != h || b.Block == nil || b.Block.Height != h {
+		return c, b, errors.New("wrong height, missing or noncanonical material")
+	}
+	if e := c.SignedHeader.ValidateBasic(chain); e != nil {
+		return c, b, e
+	}
+	if e := b.Block.ValidateBasic(); e != nil {
+		return c, b, e
+	}
+	if !b.BlockID.Equals(c.Commit.BlockID) || !bytes.Equal(b.Block.Hash(), c.Header.Hash()) {
+		return c, b, errors.New("block identity mismatch")
+	}
+	return c, b, nil
+}
+func checkedHash(s string) ([]byte, error) {
+	b, e := hex.DecodeString(s)
+	if e != nil || len(b) != 32 {
+		return nil, errors.New("expected 32-byte independently trusted hash")
+	}
+	return b, nil
+}
+func replay(dir, genesis, staged string, last int64, firstHash, tipHash, genHash []byte) (map[string]any, error) {
+	raw, e := bounded(genesis, 16<<20)
+	if e != nil {
+		return nil, e
+	}
+	g := sha256.Sum256(raw)
+	if !bytes.Equal(g[:], genHash) {
+		return nil, errors.New("genesis digest mismatch")
+	}
+	if e = os.MkdirAll(filepath.Join(staged, "config"), 0700); e != nil {
+		return nil, e
+	}
+	if e = os.MkdirAll(filepath.Join(staged, "data"), 0700); e != nil {
+		return nil, e
+	}
+	gp := filepath.Join(staged, "config", "genesis.json")
+	if e = os.WriteFile(gp, raw, 0600); e != nil {
+		return nil, e
+	}
+	ag, e := genutil.AppGenesisFromFile(gp)
+	if e != nil {
+		return nil, e
+	}
+	gd, e := ag.ToGenesisDoc()
+	if e != nil {
+		return nil, e
+	}
+	if gd.ChainID != chain || gd.InitialHeight != 1 {
+		return nil, errors.New("only fresh synthetic archive chain, height 1")
+	}
+	state, e := sm.MakeGenesisState(gd)
+	if e != nil {
+		return nil, e
+	}
+	data := filepath.Join(staged, "data")
+	sd, e := cmtdb.NewDB("state", cmtdb.GoLevelDBBackend, data)
+	if e != nil {
+		return nil, e
+	}
+	ss := sm.NewStore(sd, sm.StoreOptions{})
+	defer ss.Close()
+	bd, e := cmtdb.NewDB("blockstore", cmtdb.GoLevelDBBackend, data)
+	if e != nil {
+		return nil, e
+	}
+	bs := store.NewBlockStore(bd)
+	defer bs.Close()
+	ad, e := sdkdb.NewDB("application", sdkdb.GoLevelDBBackend, data)
+	if e != nil {
+		return nil, e
+	}
+	opts := viper.New()
+	opts.Set("home", staged)
+	opts.Set("chain-id", chain)
+	opts.Set("pruning", "nothing")
+	opts.Set("minimum-gas-prices", "0.001utev")
+	opts.Set("mempool.max-txs", -1)
+	a := app.New(sdklog.NewNopLogger(), ad, true, opts, server.DefaultBaseappOptions(opts)...)
+	defer a.Close()
+	proxyApp := proxy.NewAppConns(proxy.NewLocalClientCreator(server.NewCometABCIWrapper(a)), proxy.NopMetrics())
+	if e = proxyApp.Start(); e != nil {
+		return nil, e
+	}
+	defer proxyApp.Stop()
+	if e = consensus.NewHandshaker(ss, state, bs, gd).Handshake(proxyApp); e != nil {
+		return nil, e
+	}
+	state, e = ss.Load()
+	if e != nil {
+		return nil, e
+	}
+	exec := sm.NewBlockExecutor(ss, cmtlog.NewNopLogger(), proxyApp.Consensus(), &mempool.NopMempool{}, sm.EmptyEvidencePool{}, bs)
+	results := []map[string]any{}
+	txs := 0
+	previousHeight := int64(0)
+	for h := int64(1); h <= last; h++ {
+		c, b, e := load(dir, h)
+		if e != nil {
+			return nil, fmt.Errorf("height %d: %w", h, e)
+		}
+		if h == 1 && !bytes.Equal(c.Header.Hash(), firstHash) {
+			return nil, errors.New("wrong trusted start")
+		}
+		if h == last && !bytes.Equal(c.Header.Hash(), tipHash) {
+			return nil, errors.New("wrong trusted final checkpoint")
+		}
+		// This lab intentionally does not handle nonempty evidence or vote extension activation.
+		if len(b.Block.Evidence.Evidence) > 0 || (state.ConsensusParams.ABCI.VoteExtensionsEnableHeight > 0 && state.ConsensusParams.ABCI.VoteExtensionsEnableHeight <= h) {
+			return nil, errors.New("unsupported evidence or vote extensions in lab")
+		}
+		for _, v := range state.Validators.Validators {
+			if _, ok := v.PubKey.(mldsa65.PubKey); !ok {
+				return nil, errors.New("non-PQ active validator")
+			}
+		}
+		if !bytes.Equal(state.Validators.Hash(), c.Header.ValidatorsHash) {
+			return nil, errors.New("replayed validator set differs")
+		}
+		if e = state.Validators.VerifyCommit(chain, c.Commit.BlockID, h, c.Commit); e != nil {
+			return nil, e
+		}
+		parts, e := b.Block.MakePartSet(t.BlockPartSizeBytes)
+		if e != nil {
+			return nil, e
+		}
+		if !parts.Header().Equals(c.Commit.BlockID.PartSetHeader) {
+			return nil, errors.New("body part-set mismatch")
+		}
+		if e = exec.ValidateBlock(state, b.Block); e != nil {
+			return nil, fmt.Errorf("state/block mismatch at height %d: %w", h, e)
+		}
+		if !bytes.Equal(state.AppHash, c.Header.AppHash) {
+			return nil, fmt.Errorf("replayed state hash mismatch before block %d", h)
+		}
+		if h == last {
+			break
+		} // the signed H+1 authenticates the post-state of H; do not execute H+1
+		bs.SaveBlock(b.Block, parts, c.Commit)
+		state, e = exec.ApplyBlock(state, b.BlockID, b.Block)
+		if e != nil {
+			return nil, e
+		}
+		response, e := ss.LoadFinalizeBlockResponse(h)
+		if e != nil {
+			return nil, e
+		}
+		codes := []uint32{}
+		for _, r := range response.TxResults {
+			codes = append(codes, r.Code)
+		}
+		results = append(results, map[string]any{"height": h, "app_hash": fmt.Sprintf("%X", state.AppHash), "tx_codes": codes, "validators": state.Validators.Size()})
+		txs += len(b.Block.Data.Txs)
+		previousHeight = h
+	}
+	info, e := proxyApp.Query().Info(context.Background(), proxy.RequestInfo)
+	if e != nil {
+		return nil, e
+	}
+	if previousHeight != last-1 || state.LastBlockHeight != last-1 || bs.Height() != last-1 || info.LastBlockHeight != last-1 || !bytes.Equal(info.LastBlockAppHash, state.AppHash) {
+		return nil, errors.New("persistent application/state/block height mismatch")
+	}
+	return map[string]any{"chain": chain, "restored_height": previousHeight, "verified_checkpoint_height": last, "checkpoint_hash": fmt.Sprintf("%X", tipHash), "verified_app_hash": fmt.Sprintf("%X", state.AppHash), "genesis_sha256": fmt.Sprintf("%x", genHash), "executed_transactions": txs, "validator_count": state.Validators.Size(), "history": results, "scope": "synthetic chain; no validator key, no transaction index reconstruction, state and block DB replay"}, nil
+}
+func run() error {
+	dir := flag.String("archive", "", "verified archive directory")
+	gen := flag.String("genesis", "", "pinned genesis file")
+	out := flag.String("out", "", "new restore directory")
+	last := flag.Int64("checkpoint", 0, "signed proof height H+1")
+	first := flag.String("first-hash", "", "trusted height 1 hash")
+	tip := flag.String("checkpoint-hash", "", "trusted H+1 hash")
+	gh := flag.String("genesis-sha256", "", "trusted exact genesis digest")
+	flag.Parse()
+	if *dir == "" || *gen == "" || *out == "" || *last < 2 || *last > 256 {
+		return errors.New("invalid restore inputs")
+	}
+	a, e := checkedHash(*first)
+	if e != nil {
+		return e
+	}
+	z, e := checkedHash(*tip)
+	if e != nil {
+		return e
+	}
+	g, e := checkedHash(*gh)
+	if e != nil {
+		return e
+	}
+	if _, e = os.Lstat(*out); !os.IsNotExist(e) {
+		return errors.New("existing or inaccessible output")
+	}
+	staged, e := os.MkdirTemp(filepath.Dir(*out), ".tevra-restore-stage-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(staged)
+	result, e := replay(*dir, *gen, staged, *last, a, z, g)
+	if e != nil {
+		return e
+	}
+	b, e := json.MarshalIndent(result, "", "  ")
+	if e != nil {
+		return e
+	}
+	if e = os.WriteFile(filepath.Join(staged, "restore-manifest.json"), b, 0600); e != nil {
+		return e
+	}
+	if _, e = os.Lstat(*out); !os.IsNotExist(e) {
+		return errors.New("output already exists")
+	}
+	if e = os.Rename(staged, *out); e != nil {
+		return e
+	}
+	fmt.Println(string(b))
+	return nil
+}
+func main() {
+	if e := run(); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+}
