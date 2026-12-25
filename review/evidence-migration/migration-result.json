@@ -1,0 +1,135 @@
+{
+  "chain": "tevra-evidence-migration-lab-1",
+  "scope": "four distinct local processes; synthetic funds; not independent operators",
+  "checks": [
+    {
+      "step": "fresh original-parameter genesis validated",
+      "nodes": 4,
+      "unbonding_days": 21,
+      "evidence_days": 2,
+      "genesis_sha256": "1bd8989e3f6ff3fd3c9352374290ffc63be4b581ba7f916e6360b4dbf2587bf9"
+    },
+    {
+      "step": "four validators on original executable",
+      "height": 1,
+      "hash": "E3E9A1A4DE0DA953CE04FD2DA5AD25C898D202C1518ACB8365062F4B9A354C16",
+      "initial_powers": [
+        {
+          "address": "2DAF39E010BC00AD364507F3D436FB10294DE382",
+          "power": 1000
+        },
+        {
+          "address": "5EA35563B27C356DB4D4464DB3D77558AE2F1214",
+          "power": 1000
+        },
+        {
+          "address": "752CADBF92C70B4CC7A084810D2376534FD4ECFA",
+          "power": 1000
+        },
+        {
+          "address": "94F85A172F4A2FBF1F51CDC91E561B286C62B36D",
+          "power": 1000
+        }
+      ]
+    },
+    {
+      "step": "original consensus parameters confirmed from RPC",
+      "params": {
+        "max_age_num_blocks": "100000",
+        "max_age_duration": "172800000000000",
+        "max_bytes": "65536"
+      }
+    },
+    {
+      "step": "pre-upgrade real committed transactions",
+      "payment": {
+        "txhash": "1146AE00ED8EEC68E542908C2AA8C1E453E5DB1AECFD98573BAB44BFDA9ED274",
+        "height": 2
+      },
+      "unbond": {
+        "txhash": "C6A2732932EF8619B677169C2CBAAC8FC5F95B9FE4FFED7B57300C2AB2D9B763",
+        "height": 3
+      }
+    },
+    {
+      "step": "pre-upgrade balances and pending 21-day unbonding recorded",
+      "balances": [
+        [
+          {
+            "denom": "utev",
+            "amount": "196997000"
+          }
+        ],
+        [
+          {
+            "denom": "utev",
+            "amount": "203000000"
+          }
+        ],
+        [
+          {
+            "denom": "utev",
+            "amount": "199997661"
+          }
+        ],
+        [
+          {
+            "denom": "utev",
+            "amount": "200000000"
+          }
+        ]
+      ],
+      "unbonding": {
+        "unbond": {
+          "delegator_address": "tev13jrddfqc5a4ck0nkk899amxwqgf39786gkhljm",
+          "validator_address": "tevvaloper13jrddfqc5a4ck0nkk899amxwqgf39786k7lznm",
+          "entries": [
+            {
+              "creation_height": "3",
+              "completion_time": "2027-01-15T01:47:35.722761258Z",
+              "initial_balance": "10000000",
+              "balance": "10000000",
+              "unbonding_id": "1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "all four preserved genesis, history, balances and unbonding",
+      "pre_height": 3,
+      "pre_hash": "146187C77B7F549A07456E82F43598DD873FC768E8625F94027DC3BB41950F08",
+      "old_params": {
+        "max_age_num_blocks": "100000",
+        "max_age_duration": "172800000000000",
+        "max_bytes": "65536"
+      },
+      "new_params": {
+        "max_age_num_blocks": "806400",
+        "max_age_duration": "2419200000000000",
+        "max_bytes": "65536"
+      },
+      "activation_height": 21
+    },
+    {
+      "step": "post-migration consensus agrees",
+      "height": 26,
+      "block_hash": "2209153037FFB974EB559D33C16D20EF1B4A2D4B0706E27AD9CC8FC5E45F2874",
+      "app_hash": "41B3F63DC00770F50269B6AB03CBFD6A485321DD8F4176AF14844AF0ADAEC95D"
+    },
+    {
+      "step": "post-upgrade payment committed",
+      "payment": {
+        "txhash": "65C1EC8FDE08DE62535CBA352FDE471C6FDDDBDEB42C841DB5EC44C89183BAE2",
+        "height": 27
+      }
+    },
+    {
+      "step": "restarted upgraded node agrees",
+      "height": 29,
+      "hash": "BDE1B866F7A12C24585DEF5C3259758962E0F221231EF0B079DD04FB4A5E3192"
+    }
+  ],
+  "result": "PASS",
+  "candidate_sha256": "216ea750cea5b30e57645eabab2e7cb9b9c8b0d7025973cf4aa4b1614e3673b7"
+}

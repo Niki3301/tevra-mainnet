@@ -32,3 +32,7 @@ authorized by this proposal.
 Source references:
 - https://github.com/cometbft/cometbft/blob/v0.40.0/evidence/verify.go
 - https://github.com/cometbft/cometbft/blob/v0.40.0/evidence/reactor.go
+
+## Rehearsal completed
+
+See [the lab-only migration and two reproducible four-node test runs](evidence-migration/README.md). No live chain change has been made.

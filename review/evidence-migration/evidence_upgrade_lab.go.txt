@@ -1,0 +1,52 @@
+package app
+
+import (
+	"fmt"
+	"time"
+
+	abci "github.com/cometbft/cometbft/abci/types"
+	cmt "github.com/cometbft/cometbft/types"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+)
+
+// Laboratory candidate; never activates on any other chain or height.
+// Preserve all module hooks, state and all unrelated consensus parameters.
+const evidenceLabChain = "tevra-evidence-migration-lab-1"
+const evidenceLabHeight = int64(21)
+
+func (app *App) installEvidenceReviewMigration() {
+	app.SetPreBlocker(func(ctx sdk.Context, req *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {
+		result, err := app.App.PreBlocker(ctx, req)
+		if err != nil || ctx.ChainID() != evidenceLabChain || req.Height != evidenceLabHeight {
+			return result, err
+		}
+		prev, err := app.ConsensusParamsKeeper.ParamsStore.Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if prev.Evidence == nil || prev.Evidence.MaxAgeDuration != 48*time.Hour ||
+			prev.Evidence.MaxAgeNumBlocks != 100000 {
+			return nil, fmt.Errorf("unexpected prior evidence settings; abort migration")
+		}
+		staking, err := app.StakingKeeper.GetParams(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if staking.UnbondingTime != 21*24*time.Hour {
+			return nil, fmt.Errorf("unexpected unbonding; abort migration")
+		}
+		// Update only evidence age in the existing committed state.
+		prev.Evidence.MaxAgeDuration = 28 * 24 * time.Hour
+		prev.Evidence.MaxAgeNumBlocks = 806400
+		if err := cmt.ConsensusParamsFromProto(prev).ValidateBasic(); err != nil {
+			return nil, err
+		}
+		if err := app.ConsensusParamsKeeper.ParamsStore.Set(ctx, prev); err != nil {
+			return nil, err
+		}
+		ctx.EventManager().EmitEvent(sdk.NewEvent("tevra_lab_evidence_migration",
+			sdk.NewAttribute("duration_days", "28"), sdk.NewAttribute("blocks", "806400")))
+		result.ConsensusParamsChanged = true
+		return result, nil
+	})
+}

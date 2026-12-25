@@ -1,0 +1,67 @@
+package app
+
+import (
+	"testing"
+	"time"
+
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	"github.com/cometbft/cometbft/evidence"
+	cmt "github.com/cometbft/cometbft/types"
+)
+
+// The private key is ephemeral, generated in-memory, never a real operator's key.
+// The test proves the signature verifier and expiration rule, not live slashing.
+func TestPQEvidenceSignatureAndAge(t *testing.T) {
+	const chain = "tevra-evidence-signature-unit-lab"
+	key, err := mldsa65.GenPrivKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pv := cmt.NewMockPVWithParams(&key, false, false)
+	pk, err := pv.GetPubKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs := cmt.NewValidatorSet([]*cmt.Validator{cmt.NewValidator(pk, 10)})
+	origin := time.Unix(1_700_000_000, 0).UTC()
+	ev, err := cmt.NewMockDuplicateVoteEvidenceWithValidator(1, origin, pv, chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ev.ValidateBasic(); err != nil {
+		t.Fatal(err)
+	}
+	if err := evidence.VerifyDuplicateVote(ev, chain, vs); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("past-day-seven", func(t *testing.T) {
+		old := cmt.EvidenceParams{MaxAgeDuration: 48 * time.Hour, MaxAgeNumBlocks: 100000}
+		next := cmt.EvidenceParams{MaxAgeDuration: 28 * 24 * time.Hour, MaxAgeNumBlocks: 806400}
+		if !evidence.IsEvidenceExpired(200002, origin.Add(7*24*time.Hour), ev.Height(), ev.Time(), old) ||
+			evidence.IsEvidenceExpired(200002, origin.Add(7*24*time.Hour), ev.Height(), ev.Time(), next) {
+			t.Fatal("age policy mismatch")
+		}
+	})
+	t.Run("different-chain", func(t *testing.T) {
+		if evidence.VerifyDuplicateVote(ev, chain+"-other", vs) == nil {
+			t.Fatal("cross-chain evidence accepted")
+		}
+	})
+	t.Run("wrong-power", func(t *testing.T) {
+		copy := *ev
+		copy.TotalVotingPower++
+		if evidence.VerifyDuplicateVote(&copy, chain, vs) == nil {
+			t.Fatal("incorrect power accepted")
+		}
+	})
+	t.Run("tampered-signature", func(t *testing.T) {
+		copy := *ev
+		vote := *ev.VoteB
+		vote.Signature = append([]byte(nil), vote.Signature...)
+		vote.Signature[0] ^= 1
+		copy.VoteB = &vote
+		if evidence.VerifyDuplicateVote(&copy, chain, vs) == nil {
+			t.Fatal("forged signature accepted")
+		}
+	})
+}

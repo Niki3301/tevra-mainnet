@@ -1,0 +1,14 @@
+=== RUN   TestPQEvidenceSignatureAndAge
+=== RUN   TestPQEvidenceSignatureAndAge/past-day-seven
+=== RUN   TestPQEvidenceSignatureAndAge/different-chain
+=== RUN   TestPQEvidenceSignatureAndAge/wrong-power
+=== RUN   TestPQEvidenceSignatureAndAge/tampered-signature
+--- PASS: TestPQEvidenceSignatureAndAge (0.00s)
+    --- PASS: TestPQEvidenceSignatureAndAge/past-day-seven (0.00s)
+    --- PASS: TestPQEvidenceSignatureAndAge/different-chain (0.00s)
+    --- PASS: TestPQEvidenceSignatureAndAge/wrong-power (0.00s)
+    --- PASS: TestPQEvidenceSignatureAndAge/tampered-signature (0.00s)
+=== RUN   TestEvidenceWindowReview
+--- PASS: TestEvidenceWindowReview (0.00s)
+PASS
+ok  	tevra/app	0.061s
