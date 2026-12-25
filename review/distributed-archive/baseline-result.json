@@ -1,0 +1,237 @@
+{
+  "chain": "tevra-archive-lab-1",
+  "scope": "four local processes; HTTP replicas serve each real RPC history with simulated partition/corruption; not independent operators",
+  "node_binary_sha256": "0f267e76774a41771f5f587cb2a125ceebba76dc3ae931865e68953dc9fe1809",
+  "verifier_sha256": "5a147bc2a8e268b206f20d8f99acbf56b0dc5ef52b7239131a263fd910857e46",
+  "checks": [
+    {
+      "step": "fresh isolated genesis validated",
+      "nodes": 4,
+      "initial_stake_tev": 1000,
+      "unbonding_days": 21,
+      "evidence_days": 28,
+      "genesis_sha256": "d3270bb4373a671643a986ea29041e7fa2e4fa392fbe2407f54cc7c4f21f095b"
+    },
+    {
+      "step": "all four running and same block",
+      "height": 1,
+      "hash": "D3FF495D9E9E38F59D4164DD815D5F99A1C9463D3370AD1F94D57652DB8371F9",
+      "initial_powers": [
+        {
+          "address": "9215E206EB58C3555ED3110E70EA5F8DBD3F934E",
+          "power": 1000
+        }
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 1,
+      "tx": {
+        "txhash": "A9FBB162342E9C899B8A90699C7C25B4286E90D246E734BCEEF898CDA71DA200",
+        "height": 2
+      },
+      "powers": [
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 2,
+      "tx": {
+        "txhash": "BE1190349BD322F923E56C3421694418AF02A23BA8CD057A8D262B7B58F9F4E2",
+        "height": 4
+      },
+      "powers": [
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 3,
+      "tx": {
+        "txhash": "C238BA4D3D6A2B17AE1E03A387ADBB708DA31ECC38CBED7C7775088D51D2F12D",
+        "height": 6
+      },
+      "powers": [
+        1000,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 1,
+      "tx": {
+        "txhash": "F2233875415A1F691C4105F13F4718ABA0502F6A2645A9E1707BE38567C5846E",
+        "height": 8
+      },
+      "powers": [
+        1000,
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 2,
+      "tx": {
+        "txhash": "AB337F7E69553CC559B2DFDBE9D5B540F0E97708FE0D907350AFC268B5A12AC9",
+        "height": 10
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 3,
+      "tx": {
+        "txhash": "DD495E2DC5E2F20C582BB040AC2FB7DE8850248DCED9E29C115B04964C9ED1EB",
+        "height": 12
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "four equal validators verified",
+      "height": 13,
+      "hash": "BDAB18AC88ABDA0B6D15C3AB28DDB495FA3435C4A49BB56B6852BF9FFCE1EDFF",
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "four live RPC archives captured",
+      "first": 1,
+      "last": 17,
+      "anchors": [
+        "D3FF495D9E9E38F59D4164DD815D5F99A1C9463D3370AD1F94D57652DB8371F9",
+        "B0D472B9D5DC863BDF40DAE31459E78EF9507B10473672BBCE28A8BB895C6115"
+      ],
+      "transaction_bodies": 6
+    },
+    {
+      "step": "distributed-recovery",
+      "result": {
+        "bytes": 712406,
+        "chain": "tevra-archive-lab-1",
+        "end_hash": "B0D472B9D5DC863BDF40DAE31459E78EF9507B10473672BBCE28A8BB895C6115",
+        "first": 1,
+        "last": 17,
+        "rejected_attempts": {
+          "replica-0": 17,
+          "replica-1": 12,
+          "replica-2": 6
+        },
+        "scope": "historical committed blocks; not application replay, current-state verification or proof of independent operators",
+        "source_blocks": {
+          "replica-1": 5,
+          "replica-2": 6,
+          "replica-3": 6
+        },
+        "start_hash": "D3FF495D9E9E38F59D4164DD815D5F99A1C9463D3370AD1F94D57652DB8371F9",
+        "transactions_in_verified_bodies": 6,
+        "verified_blocks": 17
+      }
+    },
+    {
+      "step": "corrupt-replica-offline-recovery",
+      "result": {
+        "bytes": 712406,
+        "chain": "tevra-archive-lab-1",
+        "end_hash": "B0D472B9D5DC863BDF40DAE31459E78EF9507B10473672BBCE28A8BB895C6115",
+        "first": 1,
+        "last": 17,
+        "rejected_attempts": {
+          "replica-0": 17,
+          "replica-1": 12,
+          "replica-2": 6
+        },
+        "scope": "historical committed blocks; not application replay, current-state verification or proof of independent operators",
+        "source_blocks": {
+          "replica-1": 5,
+          "replica-2": 6,
+          "replica-3": 6
+        },
+        "start_hash": "D3FF495D9E9E38F59D4164DD815D5F99A1C9463D3370AD1F94D57652DB8371F9",
+        "transactions_in_verified_bodies": 6,
+        "verified_blocks": 17
+      }
+    },
+    {
+      "step": "saved-archive-reverified",
+      "result": {
+        "bytes": 712406,
+        "chain": "tevra-archive-lab-1",
+        "end_hash": "B0D472B9D5DC863BDF40DAE31459E78EF9507B10473672BBCE28A8BB895C6115",
+        "first": 1,
+        "last": 17,
+        "rejected_attempts": {
+          "replica-0": 17,
+          "replica-1": 12,
+          "replica-2": 6
+        },
+        "scope": "historical committed blocks; not application replay, current-state verification or proof of independent operators",
+        "source_blocks": {
+          "replica-1": 5,
+          "replica-2": 6,
+          "replica-3": 6
+        },
+        "start_hash": "D3FF495D9E9E38F59D4164DD815D5F99A1C9463D3370AD1F94D57652DB8371F9",
+        "transactions_in_verified_bodies": 6,
+        "verified_blocks": 17
+      }
+    },
+    {
+      "step": "missing-height-fails-closed",
+      "rejected": true,
+      "reason": "no valid replica at height 6; archive not published"
+    },
+    {
+      "step": "forged-pq-signature-fails-closed",
+      "rejected": true,
+      "reason": "no valid replica at height 1; archive not published"
+    },
+    {
+      "step": "tampered-body-fails-closed",
+      "rejected": true,
+      "reason": "no valid replica at height 1; archive not published"
+    },
+    {
+      "step": "tampered-validator-set-fails-closed",
+      "rejected": true,
+      "reason": "no valid replica at height 1; archive not published"
+    },
+    {
+      "step": "wrong-start-anchor-fails-closed",
+      "rejected": true,
+      "reason": "no valid replica at height 1; archive not published"
+    },
+    {
+      "step": "wrong-end-anchor-fails-closed",
+      "rejected": true,
+      "reason": "no valid replica at height 17; archive not published"
+    },
+    {
+      "step": "one-archive-alone-fails-closed",
+      "rejected": true,
+      "reason": "no valid replica at height 12; archive not published"
+    }
+  ],
+  "result": "PASS"
+}

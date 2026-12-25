@@ -1,0 +1,271 @@
+// Laboratory archive recovery; no consensus, wallet or mainnet mutation.
+package main
+
+import (
+	"bytes"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	cmtjson "github.com/cometbft/cometbft/libs/json"
+	rpc "github.com/cometbft/cometbft/rpc/core/types"
+	t "github.com/cometbft/cometbft/types"
+)
+
+const chain = "tevra-archive-lab-1"
+const maxResponse = 4 * 1024 * 1024
+
+var cli = &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil, DisableCompression: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("redirect refused") }}
+
+func source(s string) error {
+	u, e := url.Parse(s)
+	if e != nil {
+		return e
+	}
+	ip := net.ParseIP(u.Hostname())
+	if u.Scheme != "http" || ip == nil || !ip.IsLoopback() || u.Port() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("only explicit loopback HTTP replicas in lab")
+	}
+	return nil
+}
+func fetch(base, path string, x any) ([]byte, error) {
+	r, e := cli.Get(base + "/" + path)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Body.Close()
+	if r.StatusCode != 200 {
+		return nil, fmt.Errorf("HTTP %d", r.StatusCode)
+	}
+	raw, e := io.ReadAll(io.LimitReader(r.Body, maxResponse+1))
+	if e != nil {
+		return nil, e
+	}
+	if len(raw) > maxResponse {
+		return nil, errors.New("response oversized")
+	}
+	var env struct {
+		Result json.RawMessage
+		Error  json.RawMessage
+	}
+	if e = json.Unmarshal(raw, &env); e != nil {
+		return nil, e
+	}
+	if len(env.Result) == 0 || bytes.Equal(env.Result, []byte("null")) || (len(env.Error) > 0 && !bytes.Equal(env.Error, []byte("null"))) {
+		return nil, errors.New("RPC unavailable")
+	}
+	return raw, cmtjson.Unmarshal(env.Result, x)
+}
+
+type packet struct {
+	c   rpc.ResultCommit
+	b   rpc.ResultBlock
+	v   rpc.ResultValidators
+	raw [3][]byte
+}
+
+func get(base string, h int64, prev *t.SignedHeader, first, last int64, anchor, tip []byte) (p packet, err error) {
+	// Hostile malformed input must fail a replica, not destroy the whole run.
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("malformed proof: %v", r)
+		}
+	}()
+	p.raw[0], err = fetch(base, fmt.Sprintf("commit?height=%d", h), &p.c)
+	if err != nil {
+		return
+	}
+	p.raw[1], err = fetch(base, fmt.Sprintf("validators?height=%d&per_page=100", h), &p.v)
+	if err != nil {
+		return
+	}
+	p.raw[2], err = fetch(base, fmt.Sprintf("block?height=%d", h), &p.b)
+	if err != nil {
+		return
+	}
+	c, v, b := p.c, p.v, p.b
+	if !c.CanonicalCommit || c.Header == nil || c.Commit == nil || c.Height != h || v.BlockHeight != h || b.Block == nil || b.Block.Height != h {
+		return p, errors.New("missing/wrong height or noncanonical commit")
+	}
+	if err = c.SignedHeader.ValidateBasic(chain); err != nil {
+		return
+	}
+	if h == first && !bytes.Equal(c.Header.Hash(), anchor) {
+		return p, errors.New("wrong start anchor")
+	}
+	if h == last && !bytes.Equal(c.Header.Hash(), tip) {
+		return p, errors.New("wrong end anchor")
+	}
+	if v.Count != v.Total || v.Count != len(v.Validators) || v.Count < 1 || v.Count > 100 {
+		return p, errors.New("incomplete or oversized validator set")
+	}
+	seen := map[string]bool{}
+	var power int64
+	for _, val := range v.Validators {
+		if val == nil || val.VotingPower <= 0 || val.VotingPower > t.MaxTotalVotingPower-power {
+			return p, errors.New("invalid voting power")
+		}
+		power += val.VotingPower
+		if err = val.ValidateBasic(); err != nil {
+			return
+		}
+		pk, ok := val.PubKey.(mldsa65.PubKey)
+		if !ok || !bytes.Equal(pk.Address(), val.Address) {
+			return p, errors.New("wrong PQ public key/address")
+		}
+		k := string(val.Address)
+		if seen[k] {
+			return p, errors.New("duplicate validator")
+		}
+		seen[k] = true
+	}
+	set := t.NewValidatorSet(v.Validators)
+	if err = set.ValidateBasic(); err != nil {
+		return
+	}
+	if !bytes.Equal(set.Hash(), c.Header.ValidatorsHash) {
+		return p, errors.New("validator hash mismatch")
+	}
+	if prev != nil && (!c.Header.LastBlockID.Equals(prev.Commit.BlockID) || !bytes.Equal(prev.Header.NextValidatorsHash, c.Header.ValidatorsHash) || !c.Header.Time.After(prev.Header.Time)) {
+		return p, errors.New("broken adjacent header link")
+	}
+	if err = set.VerifyCommit(chain, c.Commit.BlockID, h, c.Commit); err != nil {
+		return
+	}
+	if err = b.Block.ValidateBasic(); err != nil {
+		return
+	}
+	if !b.BlockID.Equals(c.Commit.BlockID) || !bytes.Equal(b.Block.Hash(), c.Header.Hash()) {
+		return p, errors.New("block/commit identity mismatch")
+	}
+	parts, e := b.Block.MakePartSet(t.BlockPartSizeBytes)
+	if e != nil {
+		return p, e
+	}
+	if !parts.Header().Equals(c.Commit.BlockID.PartSetHeader) {
+		return p, errors.New("block body part-set mismatch")
+	}
+	// Export only the typed, verified objects, not arbitrary fields or
+	// ambiguous JSON supplied by a replica.
+	for i, obj := range []any{p.c, p.v, p.b} {
+		canonical, e := cmtjson.Marshal(obj)
+		if e != nil {
+			return p, e
+		}
+		p.raw[i], e = json.Marshal(struct {
+			Result json.RawMessage `json:"result"`
+		}{canonical})
+		if e != nil {
+			return p, e
+		}
+	}
+	return p, nil
+}
+func run() error {
+	first := flag.Int64("first", 0, "trusted first height")
+	last := flag.Int64("last", 0, "trusted last height")
+	a := flag.String("start-hash", "", "independently pinned first header hash")
+	z := flag.String("end-hash", "", "independently pinned last header hash")
+	src := flag.String("replicas", "", "comma-separated explicit loopback URLs")
+	out := flag.String("out", "", "new verified archive directory")
+	flag.Parse()
+	anchor, e := hex.DecodeString(*a)
+	if e != nil || len(anchor) != 32 {
+		return errors.New("invalid start hash")
+	}
+	tip, e := hex.DecodeString(*z)
+	if e != nil || len(tip) != 32 || *first < 1 || *last < *first || *last-*first >= 256 || *last > 1<<62 || *out == "" {
+		return errors.New("invalid end hash, range (1..256 blocks), or output")
+	}
+	replicas := strings.Split(*src, ",")
+	if len(replicas) < 2 || len(replicas) > 8 {
+		return errors.New("need 2..8 replicas")
+	}
+	seen := map[string]bool{}
+	for _, r := range replicas {
+		if e = source(r); e != nil {
+			return e
+		}
+		if seen[r] {
+			return errors.New("duplicate source")
+		}
+		seen[r] = true
+	}
+	if _, e = os.Lstat(*out); !os.IsNotExist(e) {
+		return errors.New("output already exists or is inaccessible")
+	}
+	staged, e := os.MkdirTemp(filepath.Dir(*out), ".tevra-verified-staging-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(staged)
+	var prev *t.SignedHeader
+	counts := map[string]int{}
+	rejects := map[string]int{}
+	var size int64
+	var txs int
+	for h := *first; h <= *last; h++ {
+		found := false
+		for i, r := range replicas {
+			p, e := get(r, h, prev, *first, *last, anchor, tip)
+			label := fmt.Sprintf("replica-%d", i)
+			if e != nil {
+				rejects[label]++
+				fmt.Fprintf(os.Stderr, "height %d %s rejected: %v\n", h, label, e)
+				continue
+			}
+			for j, name := range []string{"commit", "validators", "block"} {
+				size += int64(len(p.raw[j]))
+				if size > 128*1024*1024 {
+					return errors.New("archive byte budget exceeded")
+				}
+				if e = os.WriteFile(filepath.Join(staged, fmt.Sprintf("%06d-%s.json", h, name)), p.raw[j], 0600); e != nil {
+					return e
+				}
+			}
+			sh := p.c.SignedHeader
+			prev = &sh
+			counts[label]++
+			txs += len(p.b.Block.Data.Txs)
+			found = true
+			break
+		}
+		if !found {
+			return fmt.Errorf("no valid replica at height %d; archive not published", h)
+		}
+	}
+	result := map[string]any{"chain": chain, "first": *first, "last": *last, "start_hash": strings.ToUpper(*a), "end_hash": strings.ToUpper(*z), "verified_blocks": *last - *first + 1, "transactions_in_verified_bodies": txs, "source_blocks": counts, "rejected_attempts": rejects, "bytes": size, "scope": "historical committed blocks; not application replay, current-state verification or proof of independent operators"}
+	b, e := json.MarshalIndent(result, "", "  ")
+	if e != nil {
+		return e
+	}
+	if e = os.WriteFile(filepath.Join(staged, "manifest.json"), b, 0600); e != nil {
+		return e
+	}
+	// Only expose archive after every height and both trusted anchors were verified.
+	if _, e = os.Lstat(*out); !os.IsNotExist(e) {
+		return errors.New("output exists")
+	}
+	if e = os.Rename(staged, *out); e != nil {
+		return e
+	}
+	fmt.Println(string(b))
+	return nil
+}
+func main() {
+	if e := run(); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+}
