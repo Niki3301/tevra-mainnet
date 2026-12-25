@@ -1,0 +1,66 @@
+--- a/store/store.go
++++ b/store/store.go
+@@ -54,9 +54,11 @@
+ 	// The only reason for keeping these fields in the struct is that the data
+ 	// can't efficiently be queried from the database since the key encoding we use is not
+ 	// lexicographically ordered (see https://github.com/tendermint/tendermint/issues/4567).
+-	mtx    cmtsync.RWMutex
+-	base   int64
+-	height int64
++	mtx cmtsync.RWMutex
++	// Serializes commitment-cache access against lab metadata reclamation.
++	evidenceReclaimMu cmtsync.RWMutex
++	base              int64
++	height            int64
+ 
+ 	seenCommitCache          *lru.Cache[int64, *types.Commit]
+ 	blockCommitCache         *lru.Cache[int64, *types.Commit]
+@@ -274,6 +276,8 @@
+ // and it comes from the block.LastCommit for `height+1`.
+ // If no commit is found for the given height, it returns nil.
+ func (bs *BlockStore) LoadBlockCommit(height int64) *types.Commit {
++	bs.evidenceReclaimMu.RLock()
++	defer bs.evidenceReclaimMu.RUnlock()
+ 	comm, ok := bs.blockCommitCache.Get(height)
+ 	if ok {
+ 		return comm.Clone()
+@@ -302,6 +306,8 @@
+ // The extended commit is not guaranteed to contain the same +2/3 precommits data
+ // as the commit in the block.
+ func (bs *BlockStore) LoadBlockExtendedCommit(height int64) *types.ExtendedCommit {
++	bs.evidenceReclaimMu.RLock()
++	defer bs.evidenceReclaimMu.RUnlock()
+ 	comm, ok := bs.blockExtendedCommitCache.Get(height)
+ 	if ok {
+ 		return comm.Clone()
+@@ -330,6 +336,8 @@
+ // This is useful when we've seen a commit, but there has not yet been
+ // a new block at `height + 1` that includes this commit in its block.LastCommit.
+ func (bs *BlockStore) LoadSeenCommit(height int64) *types.Commit {
++	bs.evidenceReclaimMu.RLock()
++	defer bs.evidenceReclaimMu.RUnlock()
+ 	comm, ok := bs.seenCommitCache.Get(height)
+ 	if ok {
+ 		return comm.Clone()
+--- a/state/execution.go
++++ b/state/execution.go
+@@ -378,6 +378,19 @@
+ 			blockExec.logger.Error("failed to prune blocks", "retain_height", retainHeight, "err", err)
+ 		} else {
+ 			blockExec.logger.Debug("pruned blocks", "pruned", pruned, "retain_height", retainHeight)
++			// Optional storage-only follow-up: reclamation in the TEVRA
++			// laboratory is independent of normal state pruning. A hold
++			// cannot interrupt consensus or pretend state pruning failed.
++			if reclaimer, ok := blockExec.blockStore.(interface {
++				ReclaimRetiredEvidenceMetadata(State) (int64, int64, error)
++			}); ok {
++				removed, logicalBytes, reclaimErr := reclaimer.ReclaimRetiredEvidenceMetadata(state)
++				if reclaimErr != nil {
++					blockExec.logger.Error("retired evidence reclamation held", "err", reclaimErr)
++				} else if removed > 0 {
++					blockExec.logger.Info("reclaimed retired evidence metadata", "heights", removed, "logical_bytes", logicalBytes)
++				}
++			}
+ 		}
+ 	}
+ 

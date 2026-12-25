@@ -1,0 +1,58 @@
+=== RUN   TestPruneBlocks
+--- PASS: TestPruneBlocks (0.07s)
+=== RUN   TestTEVRAReclaimLevelDBRestartAndBoundaries
+--- PASS: TestTEVRAReclaimLevelDBRestartAndBoundaries (0.02s)
+=== RUN   TestTEVRAReclaimBlockGraceAndSafeHolds
+--- PASS: TestTEVRAReclaimBlockGraceAndSafeHolds (0.01s)
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts/orphan
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts/body
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts/cursor
+--- PASS: TestTEVRAReclaimOrphansCursorAndParts (0.04s)
+    --- PASS: TestTEVRAReclaimOrphansCursorAndParts/orphan (0.02s)
+    --- PASS: TestTEVRAReclaimOrphansCursorAndParts/body (0.01s)
+    --- PASS: TestTEVRAReclaimOrphansCursorAndParts/cursor (0.01s)
+=== RUN   TestTEVRAReclaimWriteFailureRetry
+--- PASS: TestTEVRAReclaimWriteFailureRetry (0.02s)
+=== RUN   TestTEVRAReclaimRealisticPolicy
+--- PASS: TestTEVRAReclaimRealisticPolicy (0.00s)
+=== RUN   TestTEVRAReclaimBoundedBacklog
+--- PASS: TestTEVRAReclaimBoundedBacklog (0.12s)
+=== RUN   TestTEVRAReclaimDetectsAlteredPreviousAnchor
+--- PASS: TestTEVRAReclaimDetectsAlteredPreviousAnchor (0.01s)
+PASS
+ok  	github.com/cometbft/cometbft/store	0.318s
+=== RUN   TestTEVRAFastEvidenceRelay
+=== RUN   TestTEVRAFastEvidenceRelay/fast-block-in-unbonding
+=== RUN   TestTEVRAFastEvidenceRelay/fast-block-at-time-boundary
+=== RUN   TestTEVRAFastEvidenceRelay/fast-block-expired
+=== RUN   TestTEVRAFastEvidenceRelay/older-peer-within-window
+=== RUN   TestTEVRAFastEvidenceRelay/peer-ahead-unknown-time
+=== RUN   TestTEVRAFastEvidenceRelay/peer-behind-infraction
+=== RUN   TestTEVRAFastEvidenceRelay/old-in-time-only
+=== RUN   TestTEVRAFastEvidenceRelay/ordinary
+--- PASS: TestTEVRAFastEvidenceRelay (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/fast-block-in-unbonding (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/fast-block-at-time-boundary (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/fast-block-expired (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/older-peer-within-window (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/peer-ahead-unknown-time (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/peer-behind-infraction (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/old-in-time-only (0.00s)
+    --- PASS: TestTEVRAFastEvidenceRelay/ordinary (0.00s)
+=== RUN   TestReactorBroadcastEvidence
+--- PASS: TestReactorBroadcastEvidence (0.23s)
+=== RUN   TestReactorSelectiveBroadcast
+--- PASS: TestReactorSelectiveBroadcast (0.20s)
+=== RUN   TestReactorsGossipNoCommittedEvidence
+--- PASS: TestReactorsGossipNoCommittedEvidence (0.35s)
+=== RUN   TestReactorBroadcastEvidenceMemoryLeak
+--- PASS: TestReactorBroadcastEvidenceMemoryLeak (0.11s)
+=== RUN   TestTEVRAFastEvidenceP2P
+--- PASS: TestTEVRAFastEvidenceP2P (0.04s)
+=== RUN   TestTEVRAPrunedBodyEvidenceHistory
+--- PASS: TestTEVRAPrunedBodyEvidenceHistory (0.01s)
+=== RUN   TestTEVRAValidPQProofAfterMetadataReclaim
+--- PASS: TestTEVRAValidPQProofAfterMetadataReclaim (0.02s)
+PASS
+ok  	github.com/cometbft/cometbft/evidence	0.989s

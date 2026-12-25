@@ -1,0 +1,62 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	dbm "github.com/cometbft/cometbft-db"
+	"github.com/cometbft/cometbft/store"
+)
+
+func main() {
+	if len(os.Args) != 2 {
+		panic("expected isolated synthetic node home")
+	}
+	home := os.Args[1]
+	raw, err := os.ReadFile(filepath.Join(home, "config", "genesis.json"))
+	if err != nil {
+		panic(err)
+	}
+	var genesis struct {
+		ChainID string `json:"chain_id"`
+	}
+	if err = json.Unmarshal(raw, &genesis); err != nil || genesis.ChainID != "tevra-evidence-reclaim-scaled-lab-1" {
+		panic("not the exact synthetic review genesis")
+	}
+	if info, err := os.Stat(filepath.Join(home, "data", "blockstore.db")); err != nil || !info.IsDir() {
+		panic("existing synthetic blockstore required")
+	}
+
+	db, err := dbm.NewGoLevelDB("blockstore", filepath.Join(home, "data"))
+	if err != nil {
+		panic(err)
+	}
+	bs := store.NewBlockStore(db)
+	defer bs.Close()
+	if bs.Base() <= 1 {
+		panic("old block body has not been pruned")
+	}
+	head := bs.LoadBlockMeta(bs.Height())
+	if head == nil || head.Header.ChainID != "tevra-evidence-reclaim-scaled-lab-1" {
+		panic("not the exact synthetic review chain")
+	}
+	meta := bs.LoadBlockMeta(1)
+	if meta == nil || meta.Header.ChainID != head.Header.ChainID || bs.LoadBlockCommit(1) == nil || bs.LoadBlock(1) != nil {
+		panic("old proof history missing or old body still present")
+	}
+	cursor, err := db.Has([]byte("tevra-evidence-reclaim-cursor-v1"))
+	if err != nil {
+		panic(err)
+	}
+	if cursor {
+		panic("cleanup cursor advanced despite evidence still being age-protected")
+	}
+	out := map[string]any{"chain": head.Header.ChainID, "height": bs.Height(), "body_base": bs.Base(), "old_header_retained": true, "old_commit_retained": true, "old_body_pruned": true, "cursor_not_advanced": true}
+	b, err := json.Marshal(out)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(string(b))
+}

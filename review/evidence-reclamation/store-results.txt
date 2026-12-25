@@ -1,0 +1,31 @@
+=== RUN   TestTEVRAReclaimLevelDBRestartAndBoundaries
+    tevra_evidence_reclaim_test.go:132: persistent cursor resumed; second logical bytes removed: 10589
+--- PASS: TestTEVRAReclaimLevelDBRestartAndBoundaries (0.02s)
+=== RUN   TestTEVRAReclaimBlockGraceAndSafeHolds
+--- PASS: TestTEVRAReclaimBlockGraceAndSafeHolds (0.01s)
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts/orphan
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts/body
+=== RUN   TestTEVRAReclaimOrphansCursorAndParts/cursor
+--- PASS: TestTEVRAReclaimOrphansCursorAndParts (0.03s)
+    --- PASS: TestTEVRAReclaimOrphansCursorAndParts/orphan (0.01s)
+    --- PASS: TestTEVRAReclaimOrphansCursorAndParts/body (0.01s)
+    --- PASS: TestTEVRAReclaimOrphansCursorAndParts/cursor (0.01s)
+=== RUN   TestTEVRAReclaimWriteFailureRetry
+--- PASS: TestTEVRAReclaimWriteFailureRetry (0.01s)
+=== RUN   TestTEVRAReclaimRealisticPolicy
+--- PASS: TestTEVRAReclaimRealisticPolicy (0.00s)
+=== RUN   TestTEVRAReclaimBoundedBacklog
+    tevra_evidence_reclaim_test.go:263: bounded 256 + 43 retired heights, logical bytes removed: 3166557
+--- PASS: TestTEVRAReclaimBoundedBacklog (0.12s)
+=== RUN   TestTEVRAReclaimDetectsAlteredPreviousAnchor
+--- PASS: TestTEVRAReclaimDetectsAlteredPreviousAnchor (0.01s)
+=== RUN   TestTEVRAReclaimAmbiguousWriteResumes
+--- PASS: TestTEVRAReclaimAmbiguousWriteResumes (0.01s)
+=== RUN   TestTEVRAReclaimConcurrentCommitCache
+--- PASS: TestTEVRAReclaimConcurrentCommitCache (0.02s)
+=== RUN   TestTEVRAReclaimDiskMeasurement
+    tevra_evidence_reclaim_test.go:395: synthetic LevelDB: logical deletion bytes=3166557, physical files before=7803941 after=3287661, delta=4516280
+--- PASS: TestTEVRAReclaimDiskMeasurement (0.14s)
+PASS
+ok  	github.com/cometbft/cometbft/store	0.388s

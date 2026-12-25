@@ -1,0 +1,6 @@
+patching file evidence/reactor.go
+patching file store/store.go
+patching file state/execution.go
+ok  	github.com/cometbft/cometbft/store	0.485s
+ok  	github.com/cometbft/cometbft/evidence	0.968s
+ok  	github.com/cometbft/cometbft/state	1.125s

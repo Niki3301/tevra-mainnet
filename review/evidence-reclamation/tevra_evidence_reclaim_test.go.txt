@@ -1,0 +1,396 @@
+package store
+
+import (
+	"encoding/binary"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	dbm "github.com/cometbft/cometbft-db"
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	sm "github.com/cometbft/cometbft/state"
+	"github.com/cometbft/cometbft/types"
+	"github.com/cometbft/cometbft/version"
+	"github.com/stretchr/testify/require"
+)
+
+type tevraFixture struct {
+	bs     *BlockStore
+	st     sm.State
+	last   *types.Commit
+	pv     types.MockPV
+	origin time.Time
+}
+
+func tevraMakeFixture(t *testing.T, db dbm.DB) *tevraFixture {
+	t.Helper()
+	st, _, cleanup := makeStateAndBlockStore()
+	t.Cleanup(cleanup)
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	pv := types.NewMockPVWithParams(&key, false, false)
+	pk, err := pv.GetPubKey()
+	require.NoError(t, err)
+	st.ChainID = tevraScaledReclaimChain
+	st.InitialHeight = 1
+	st.LastBlockHeight = 0
+	st.LastBlockID = types.BlockID{}
+	st.ConsensusParams.Evidence.MaxAgeDuration = 28 * 24 * time.Hour
+	st.ConsensusParams.Evidence.MaxAgeNumBlocks = 20
+	st.ConsensusParams.Evidence.MaxBytes = 65536
+	vs := types.NewValidatorSet([]*types.Validator{types.NewValidator(pk, 10)})
+	st.Validators = vs
+	st.NextValidators = vs.Copy()
+	st.LastValidators = vs.Copy()
+	f := &tevraFixture{bs: NewBlockStore(db), st: st, last: &types.Commit{}, pv: pv, origin: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	for h := int64(1); h <= 30; h++ {
+		f.append(t, f.origin.Add(time.Duration(h)*time.Second))
+	}
+	_, floor, err := f.bs.PruneBlocks(20, f.st)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, floor)
+	require.Nil(t, f.bs.LoadBlock(1))
+	require.NotNil(t, f.bs.LoadBlockMeta(1))
+	return f
+}
+func (f *tevraFixture) append(t *testing.T, tm time.Time) {
+	t.Helper()
+	pk, err := f.pv.GetPubKey()
+	require.NoError(t, err)
+	h := f.st.LastBlockHeight + 1
+	b, err := f.st.MakeBlock(h, nil, f.last, nil, pk.Address())
+	require.NoError(t, err)
+	b.Time = tm
+	b.Version.Block = version.BlockProtocol
+	parts, err := b.MakePartSet(types.BlockPartSizeBytes)
+	require.NoError(t, err)
+	bid := types.BlockID{Hash: b.Hash(), PartSetHeader: parts.Header()}
+	vote := &types.Vote{Type: cmtproto.PrecommitType, Height: h, Round: 0, BlockID: bid, Timestamp: tm, ValidatorAddress: pk.Address(), ValidatorIndex: 0}
+	pv := vote.ToProto()
+	require.NoError(t, f.pv.SignVote(f.st.ChainID, pv))
+	f.last = &types.Commit{Height: h, Round: 0, BlockID: bid, Signatures: []types.CommitSig{{BlockIDFlag: types.BlockIDFlagCommit, ValidatorAddress: pk.Address(), Timestamp: tm, Signature: pv.Signature}}}
+	// Both ordinary and extended records exercise cleanup using real PQ
+	// signatures. Extensions are test-only; the chain does not use this fixture.
+	ext := &types.ExtendedCommit{Height: h, Round: 0, BlockID: bid, ExtendedSignatures: []types.ExtendedCommitSig{{CommitSig: f.last.Signatures[0], ExtensionSignature: pv.Signature}}}
+	f.bs.SaveBlockWithExtendedCommit(b, parts, ext)
+	f.st.LastBlockHeight = h
+	f.st.LastBlockID = bid
+	f.st.LastBlockTime = tm
+}
+
+func TestTEVRAReclaimLevelDBRestartAndBoundaries(t *testing.T) {
+	dir := t.TempDir()
+	db, err := dbm.NewGoLevelDB("reclaim", dir)
+	require.NoError(t, err)
+	f := tevraMakeFixture(t, db)
+	r, err := f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.Zero(t, r.Removed)
+	// Exact time threshold is still protected despite the block threshold.
+	f.append(t, f.origin.Add(35*24*time.Hour+time.Second))
+	r, err = f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.Zero(t, r.Removed)
+	f.append(t, f.origin.Add(35*24*time.Hour+2*time.Second))
+	require.NotNil(t, f.bs.LoadBlockCommit(1))
+	require.NotNil(t, f.bs.LoadBlockExtendedCommit(1))
+	r, err = f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, r.Removed)
+	require.EqualValues(t, 2, r.NextHeight)
+	require.Greater(t, r.Bytes, int64(3309))
+	require.Nil(t, f.bs.LoadBlockMeta(1))
+	require.Nil(t, f.bs.LoadBlockCommit(1))
+	require.Nil(t, f.bs.LoadBlockExtendedCommit(1))
+	require.NotNil(t, f.bs.LoadBlockMeta(2))
+	require.NotNil(t, f.bs.LoadBlock(20))
+	require.NotNil(t, f.bs.LoadBlock(32))
+	require.NoError(t, f.bs.Close())
+	db, err = dbm.NewGoLevelDB("reclaim", dir)
+	require.NoError(t, err)
+	f.bs = NewBlockStore(db)
+	defer f.bs.Close()
+	require.Nil(t, f.bs.LoadBlockCommit(1))
+	r, err = f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.Zero(t, r.Removed)
+	require.EqualValues(t, 2, r.NextHeight)
+	f.append(t, f.origin.Add(35*24*time.Hour+3*time.Second))
+	r, err = f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, r.Removed)
+	require.EqualValues(t, 3, r.NextHeight)
+	require.Nil(t, f.bs.LoadBlockMeta(2))
+	require.NotNil(t, f.bs.LoadBlockMeta(3))
+	require.EqualValues(t, 20, f.bs.Base())
+	require.EqualValues(t, 33, f.bs.Height())
+	require.Equal(t, f.st.LastBlockID.Hash, f.bs.LoadBlock(33).Hash())
+	t.Logf("persistent cursor resumed; second logical bytes removed: %d", r.Bytes)
+}
+
+func TestTEVRAReclaimBlockGraceAndSafeHolds(t *testing.T) {
+	f := tevraMakeFixture(t, dbm.NewMemDB())
+	defer f.bs.Close()
+	f.append(t, f.origin.Add(36*24*time.Hour)) // height 31, 25-block grace: 1..5 eligible
+	r, err := f.bs.tevraReclaimExpiredMetadata(f.st, 256)
+	require.NoError(t, err)
+	require.EqualValues(t, 5, r.Removed)
+	require.Nil(t, f.bs.LoadBlockMeta(5))
+	require.NotNil(t, f.bs.LoadBlockMeta(6))
+	// Invalid/nonlab params disable rather than use a shorter policy.
+	st := f.st
+	st.ChainID = "tevra-mainnet-1"
+	r, err = f.bs.tevraReclaimExpiredMetadata(st, 256)
+	require.NoError(t, err)
+	require.Zero(t, r.Removed)
+	st = f.st
+	st.ConsensusParams.Evidence.MaxAgeNumBlocks = 19
+	r, err = f.bs.tevraReclaimExpiredMetadata(st, 256)
+	require.NoError(t, err)
+	require.Zero(t, r.Removed)
+	st = f.st
+	st.LastBlockTime = st.LastBlockTime.Add(time.Second)
+	_, err = f.bs.tevraReclaimExpiredMetadata(st, 256)
+	require.ErrorContains(t, err, "anchor mismatch")
+	st = f.st
+	st.LastBlockHeight--
+	_, err = f.bs.tevraReclaimExpiredMetadata(st, 256)
+	require.ErrorContains(t, err, "unaligned")
+	_, err = f.bs.tevraReclaimExpiredMetadata(f.st, 257)
+	require.ErrorContains(t, err, "batch limit")
+	require.NotNil(t, f.bs.LoadBlockMeta(6))
+}
+
+func TestTEVRAReclaimOrphansCursorAndParts(t *testing.T) {
+	for _, test := range []string{"orphan", "body", "cursor"} {
+		t.Run(test, func(t *testing.T) {
+			db := dbm.NewMemDB()
+			f := tevraMakeFixture(t, db)
+			defer f.bs.Close()
+			f.append(t, f.origin.Add(36*24*time.Hour))
+			switch test {
+			case "orphan":
+				require.NoError(t, db.DeleteSync(calcBlockMetaKey(1)))
+			case "body":
+				require.NoError(t, db.SetSync(calcBlockPartKey(1, 0), []byte("synthetic orphaned part")))
+			case "cursor":
+				b := make([]byte, 8)
+				binary.BigEndian.PutUint64(b, 21)
+				require.NoError(t, db.SetSync(tevraReclaimCursorKey, b))
+			}
+			_, err := f.bs.tevraReclaimExpiredMetadata(f.st, 256)
+			require.Error(t, err)
+			require.NotNil(t, f.bs.LoadBlockCommit(1))
+			require.NotNil(t, f.bs.LoadBlockMeta(2))
+		})
+	}
+}
+
+type tevraFailDB struct {
+	dbm.DB
+	fail bool
+}
+type tevraFailBatch struct{ dbm.Batch }
+
+func (b tevraFailBatch) WriteSync() error { return errors.New("injected durable write failure") }
+func (d *tevraFailDB) NewBatch() dbm.Batch {
+	b := d.DB.NewBatch()
+	if d.fail {
+		return tevraFailBatch{b}
+	}
+	return b
+}
+func TestTEVRAReclaimWriteFailureRetry(t *testing.T) {
+	db := &tevraFailDB{DB: dbm.NewMemDB()}
+	f := tevraMakeFixture(t, db)
+	defer f.bs.Close()
+	f.append(t, f.origin.Add(36*24*time.Hour))
+	db.fail = true
+	r, err := f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.ErrorContains(t, err, "injected")
+	require.Zero(t, r.Removed)
+	cursor, err := db.Get(tevraReclaimCursorKey)
+	require.NoError(t, err)
+	require.Empty(t, cursor)
+	require.NotNil(t, f.bs.LoadBlockMeta(1))
+	require.NotNil(t, f.bs.LoadBlockCommit(1))
+	db.fail = false
+	r, err = f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, r.Removed)
+	require.Nil(t, f.bs.LoadBlockCommit(1))
+	require.NotNil(t, f.bs.LoadBlockMeta(2))
+}
+func TestTEVRAReclaimRealisticPolicy(t *testing.T) {
+	st := sm.State{ChainID: tevraReclaimChain, ConsensusParams: *types.DefaultConsensusParams()}
+	st.ConsensusParams.Evidence.MaxAgeDuration = 28 * 24 * time.Hour
+	st.ConsensusParams.Evidence.MaxAgeNumBlocks = 806400
+	n, d, on := tevraReclaimPolicy(st)
+	require.True(t, on)
+	require.EqualValues(t, 1008000, n)
+	require.Equal(t, 35*24*time.Hour, d)
+}
+
+func TestTEVRAReclaimBoundedBacklog(t *testing.T) {
+	f := tevraMakeFixture(t, dbm.NewMemDB())
+	defer f.bs.Close()
+	for h := int64(31); h <= 330; h++ {
+		f.append(t, f.origin.Add(time.Duration(h)*time.Second))
+	}
+	_, _, err := f.bs.PruneBlocks(300, f.st)
+	require.NoError(t, err)
+	require.Nil(t, f.bs.LoadBlock(299))
+	require.NotNil(t, f.bs.LoadBlockMeta(299))
+	f.append(t, f.origin.Add(36*24*time.Hour))
+	n, logical, err := f.bs.ReclaimRetiredEvidenceMetadata(f.st)
+	require.NoError(t, err)
+	require.EqualValues(t, 256, n)
+	require.Greater(t, logical, int64(256*3309))
+	require.Nil(t, f.bs.LoadBlockMeta(256))
+	require.NotNil(t, f.bs.LoadBlockMeta(257))
+	n, logical2, err := f.bs.ReclaimRetiredEvidenceMetadata(f.st)
+	require.NoError(t, err)
+	require.EqualValues(t, 43, n)
+	require.Greater(t, logical2, int64(43*3309))
+	require.Nil(t, f.bs.LoadBlockMeta(299))
+	require.NotNil(t, f.bs.LoadBlock(300))
+	require.EqualValues(t, 300, f.bs.Base())
+	require.EqualValues(t, 331, f.bs.Height())
+	t.Logf("bounded 256 + 43 retired heights, logical bytes removed: %d", logical+logical2)
+}
+
+func TestTEVRAReclaimDetectsAlteredPreviousAnchor(t *testing.T) {
+	db := dbm.NewMemDB()
+	f := tevraMakeFixture(t, db)
+	defer f.bs.Close()
+	f.append(t, f.origin.Add(36*24*time.Hour))
+	r, err := f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, r.Removed)
+	f.append(t, f.origin.Add(36*24*time.Hour+time.Second))
+	// A previously recorded anchor is damaged/missing; do not make further
+	// deletion progress even though the current anchor is available.
+	require.NoError(t, db.DeleteSync(calcBlockMetaKey(31)))
+	_, err = f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.ErrorContains(t, err, "previous reclamation anchor")
+	require.NotNil(t, f.bs.LoadBlockCommit(2))
+}
+
+type tevraAmbiguousDB struct {
+	dbm.DB
+	ambiguous bool
+}
+type tevraAmbiguousBatch struct{ dbm.Batch }
+
+func (b tevraAmbiguousBatch) WriteSync() error {
+	if err := b.Batch.WriteSync(); err != nil {
+		return err
+	}
+	return errors.New("injected lost write acknowledgement")
+}
+func (d *tevraAmbiguousDB) NewBatch() dbm.Batch {
+	b := d.DB.NewBatch()
+	if d.ambiguous {
+		return tevraAmbiguousBatch{b}
+	}
+	return b
+}
+func TestTEVRAReclaimAmbiguousWriteResumes(t *testing.T) {
+	db := &tevraAmbiguousDB{DB: dbm.NewMemDB()}
+	f := tevraMakeFixture(t, db)
+	defer f.bs.Close()
+	f.append(t, f.origin.Add(36*24*time.Hour))
+	db.ambiguous = true
+	r, err := f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.ErrorContains(t, err, "lost write acknowledgement")
+	require.Zero(t, r.Removed)
+	require.Nil(t, f.bs.LoadBlockCommit(1))
+	require.NotNil(t, f.bs.LoadBlockCommit(2))
+	db.ambiguous = false
+	r, err = f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, r.Removed)
+	require.EqualValues(t, 3, r.NextHeight)
+	require.Nil(t, f.bs.LoadBlockMeta(2))
+	require.NotNil(t, f.bs.LoadBlockMeta(3))
+}
+func TestTEVRAReclaimConcurrentCommitCache(t *testing.T) {
+	f := tevraMakeFixture(t, dbm.NewMemDB())
+	defer f.bs.Close()
+	f.append(t, f.origin.Add(36*24*time.Hour))
+	var readers sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < 8; i++ {
+		readers.Add(1)
+		go func() {
+			defer readers.Done()
+			<-start
+			for j := 0; j < 100; j++ {
+				_ = f.bs.LoadBlockCommit(1)
+				_ = f.bs.LoadBlockExtendedCommit(1)
+				_ = f.bs.LoadSeenCommit(1)
+			}
+		}()
+	}
+	close(start)
+	r, err := f.bs.tevraReclaimExpiredMetadata(f.st, 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, r.Removed)
+	readers.Wait()
+	require.Nil(t, f.bs.LoadBlockCommit(1))
+	require.Nil(t, f.bs.LoadBlockExtendedCommit(1))
+	require.Nil(t, f.bs.LoadSeenCommit(1))
+	require.NotNil(t, f.bs.LoadBlockCommit(2))
+}
+
+// A concrete disposable LevelDB measurement; compaction is deliberate only
+// in this test, never automatically forced by the candidate on a running node.
+func TestTEVRAReclaimDiskMeasurement(t *testing.T) {
+	dir := t.TempDir()
+	db, err := dbm.NewGoLevelDB("measurement", dir)
+	require.NoError(t, err)
+	f := tevraMakeFixture(t, db)
+	defer f.bs.Close()
+	for h := int64(31); h <= 330; h++ {
+		f.append(t, f.origin.Add(time.Duration(h)*time.Second))
+	}
+	_, _, err = f.bs.PruneBlocks(300, f.st)
+	require.NoError(t, err)
+	f.append(t, f.origin.Add(36*24*time.Hour))
+	require.NoError(t, db.Compact(nil, nil))
+	size := func() int64 {
+		var n int64
+		err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.Type().IsRegular() {
+				i, e := d.Info()
+				if e != nil {
+					return e
+				}
+				n += i.Size()
+			}
+			return nil
+		})
+		require.NoError(t, err)
+		return n
+	}
+	before := size()
+	n, b, err := f.bs.ReclaimRetiredEvidenceMetadata(f.st)
+	require.NoError(t, err)
+	require.EqualValues(t, 256, n)
+	n2, b2, err := f.bs.ReclaimRetiredEvidenceMetadata(f.st)
+	require.NoError(t, err)
+	require.EqualValues(t, 43, n2)
+	require.NoError(t, db.Compact(nil, nil))
+	after := size()
+	require.Nil(t, f.bs.LoadBlockCommit(299))
+	require.NotNil(t, f.bs.LoadBlock(300))
+	require.NotNil(t, f.bs.LoadBlockCommit(300))
+	t.Logf("synthetic LevelDB: logical deletion bytes=%d, physical files before=%d after=%d, delta=%d", b+b2, before, after, before-after)
+}

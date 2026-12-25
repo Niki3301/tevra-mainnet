@@ -40,3 +40,7 @@ See [the lab-only migration and two reproducible four-node test runs](evidence-m
 ## Fast-block relay and history review
 
 See [the tested candidate relay patch, real full-node lab, archive guard, and capacity scenarios](fast-evidence-retention/README.md). The pinned upstream body-pruning implementation preserves evidence headers and validator history in the tested scenarios; retained expired metadata still needs a reviewed reclamation solution. No production changes.
+
+## Bounded retired metadata reclamation laboratory
+
+See [the lab-only storage cleanup patch and verified tests](evidence-reclamation/README.md): actual LevelDB restart, bounded cleanup, preserved valid PQ evidence, and four full nodes with positive body pruning. No production reclamation is enabled.

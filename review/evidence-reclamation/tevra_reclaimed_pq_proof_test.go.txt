@@ -1,0 +1,91 @@
+package evidence_test
+
+import (
+	"testing"
+	"time"
+
+	dbm "github.com/cometbft/cometbft-db"
+	"github.com/cometbft/cometbft/crypto/mldsa65"
+	"github.com/cometbft/cometbft/evidence"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	"github.com/cometbft/cometbft/store"
+	"github.com/cometbft/cometbft/types"
+	"github.com/cometbft/cometbft/version"
+	"github.com/stretchr/testify/require"
+)
+
+// After reclaiming truly retired metadata, a proof inside the original
+// evidence window must still verify against real stores and a real PQ key.
+func TestTEVRAValidPQProofAfterMetadataReclaim(t *testing.T) {
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	pv := types.NewMockPVWithParams(&key, false, false)
+	pk, err := pv.GetPubKey()
+	require.NoError(t, err)
+	const chain = "tevra-evidence-reclaim-scaled-lab-1"
+	ss := initializeValidatorState(pv, 30)
+	st, err := ss.Load()
+	require.NoError(t, err)
+	st.ChainID = chain
+	st.LastBlockHeight = 0
+	st.LastBlockID = types.BlockID{}
+	st.ConsensusParams.Evidence.MaxAgeDuration = 28 * 24 * time.Hour
+	st.ConsensusParams.Evidence.MaxAgeNumBlocks = 20
+	st.ConsensusParams.Evidence.MaxBytes = 65536
+	bs := store.NewBlockStore(dbm.NewMemDB())
+	defer bs.Close()
+	last := &types.Commit{}
+	origin := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	appendBlock := func(h int64, tm time.Time) {
+		b, err := st.MakeBlock(h, nil, last, nil, pk.Address())
+		require.NoError(t, err)
+		b.Time = tm
+		b.Version.Block = version.BlockProtocol
+		parts, err := b.MakePartSet(types.BlockPartSizeBytes)
+		require.NoError(t, err)
+		bid := types.BlockID{Hash: b.Hash(), PartSetHeader: parts.Header()}
+		v := &types.Vote{Type: cmtproto.PrecommitType, Height: h, Round: 0, BlockID: bid, Timestamp: tm, ValidatorAddress: pk.Address(), ValidatorIndex: 0}
+		vp := v.ToProto()
+		require.NoError(t, pv.SignVote(chain, vp))
+		last = &types.Commit{Height: h, Round: 0, BlockID: bid, Signatures: []types.CommitSig{{BlockIDFlag: types.BlockIDFlagCommit, ValidatorAddress: pk.Address(), Timestamp: tm, Signature: vp.Signature}}}
+		bs.SaveBlock(b, parts, last)
+		st.LastBlockHeight = h
+		st.LastBlockID = bid
+		st.LastBlockTime = tm
+	}
+	for h := int64(1); h <= 30; h++ {
+		appendBlock(h, origin.Add(time.Duration(h)*time.Second))
+	}
+	require.NoError(t, ss.Save(st))
+	_, floor, err := bs.PruneBlocks(20, st)
+	require.NoError(t, err)
+	require.NoError(t, ss.PruneStates(1, 20, floor))
+	require.NotNil(t, bs.LoadBlockMeta(1))
+	require.Nil(t, bs.LoadBlock(1))
+	appendBlock(31, origin.Add(36*24*time.Hour))
+	require.NoError(t, ss.Save(st))
+	n, bytes, err := bs.ReclaimRetiredEvidenceMetadata(st)
+	require.NoError(t, err)
+	require.EqualValues(t, 5, n)
+	require.Positive(t, bytes)
+	require.Nil(t, bs.LoadBlockMeta(1))
+	require.Nil(t, bs.LoadBlockCommit(1))
+	require.NotNil(t, bs.LoadBlockMeta(11))
+	require.NotNil(t, bs.LoadBlockCommit(11))
+	_, err = ss.LoadValidators(11)
+	require.NoError(t, err)
+	old, err := types.NewMockDuplicateVoteEvidenceWithValidator(1, origin.Add(time.Second), pv, chain)
+	require.NoError(t, err)
+	valid, err := types.NewMockDuplicateVoteEvidenceWithValidator(11, origin.Add(11*time.Second), pv, chain)
+	require.NoError(t, err)
+	require.True(t, evidence.IsEvidenceExpired(31, st.LastBlockTime, old.Height(), old.Time(), st.ConsensusParams.Evidence))
+	require.False(t, evidence.IsEvidenceExpired(31, st.LastBlockTime, valid.Height(), valid.Time(), st.ConsensusParams.Evidence))
+	pool, err := evidence.NewPool(dbm.NewMemDB(), ss, bs)
+	require.NoError(t, err)
+	defer pool.Close()
+	require.Error(t, pool.AddEvidence(old))
+	require.NoError(t, pool.AddEvidence(valid))
+	pending, _ := pool.PendingEvidence(65536)
+	require.Len(t, pending, 1)
+	require.Equal(t, valid.Hash(), pending[0].Hash())
+}

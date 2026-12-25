@@ -1,0 +1,59 @@
+package state_test
+
+import (
+	"errors"
+	"testing"
+
+	dbm "github.com/cometbft/cometbft-db"
+	"github.com/cometbft/cometbft/libs/log"
+	mpmocks "github.com/cometbft/cometbft/mempool/mocks"
+	"github.com/cometbft/cometbft/proxy"
+	sm "github.com/cometbft/cometbft/state"
+	"github.com/cometbft/cometbft/store"
+	"github.com/cometbft/cometbft/types"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+)
+
+type tevraReclaimSpy struct {
+	*store.BlockStore
+	calls  int
+	height int64
+}
+
+func (s *tevraReclaimSpy) ReclaimRetiredEvidenceMetadata(st sm.State) (int64, int64, error) {
+	s.calls++
+	s.height = st.LastBlockHeight
+	return 0, 0, errors.New("injected cleanup hold")
+}
+
+// A normal block is finalized even when the optional, storage-only cleanup
+// reports a failure. The block executor calls it with committed state.
+func TestTEVRAReclaimHookDoesNotInterruptConsensus(t *testing.T) {
+	app := &testApp{}
+	proxyApp := proxy.NewAppConns(proxy.NewLocalClientCreator(app), proxy.NopMetrics())
+	require.NoError(t, proxyApp.Start())
+	defer proxyApp.Stop()
+	st, stateDB, _ := makeState(1, 1)
+	ss := sm.NewStore(stateDB, sm.StoreOptions{DiscardABCIResponses: false})
+	bs := &tevraReclaimSpy{BlockStore: store.NewBlockStore(dbm.NewMemDB())}
+	mp := &mpmocks.Mempool{}
+	mp.On("Lock").Return()
+	mp.On("Unlock").Return()
+	mp.On("FlushAppConn", mock.Anything).Return(nil)
+	mp.On("Update", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+	exec := sm.NewBlockExecutor(ss, log.TestingLogger(), proxyApp.Consensus(), mp, sm.EmptyEvidencePool{}, bs)
+	block, err := makeBlock(st, 1, new(types.Commit))
+	require.NoError(t, err)
+	parts, err := block.MakePartSet(testPartSize)
+	require.NoError(t, err)
+	id := types.BlockID{Hash: block.Hash(), PartSetHeader: parts.Header()}
+	// As the consensus reactor normally does, persist the proposed block
+	// before applying it to the application. The spy does not inspect signatures.
+	bs.SaveBlock(block, parts, &types.Commit{Height: 1, BlockID: id})
+	st, err = exec.ApplyBlock(st, id, block)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, st.LastBlockHeight)
+	require.Equal(t, 1, bs.calls)
+	require.EqualValues(t, 1, bs.height)
+}

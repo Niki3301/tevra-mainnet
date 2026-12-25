@@ -1,0 +1,201 @@
+{
+  "chain": "tevra-evidence-reclaim-scaled-lab-1",
+  "scope": "four distinct local processes; synthetic funds; not independent operators",
+  "checks": [
+    {
+      "step": "fresh isolated genesis validated",
+      "nodes": 4,
+      "initial_stake_tev": 1000,
+      "unbonding_days": 21,
+      "evidence_days": 28,
+      "genesis_sha256": "67dd3277047ed31b347b47da24e739ec8fd03616876f8d0e7bf7687a635fa405"
+    },
+    {
+      "step": "all four running and same block",
+      "height": 1,
+      "hash": "7B9F8203A310A97BBA9E719666CEFCE93508B83E41D89B3A53368A2D18B3A8D4",
+      "initial_powers": [
+        {
+          "address": "36689C4A58BC204197F4894E8512D242F62CF2D6",
+          "power": 1000
+        }
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 1,
+      "tx": {
+        "txhash": "5A02DD315A7F0B42979D52242101561FA4764C15BEA92611969DA6945B7D7F5D",
+        "height": 2
+      },
+      "powers": [
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 2,
+      "tx": {
+        "txhash": "50CA1AE8A7166D8798C85E00DA39DD88598117390C338D20A16E36DACCADD034",
+        "height": 4
+      },
+      "powers": [
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "new validator consent and activation",
+      "node": 3,
+      "tx": {
+        "txhash": "C9283671F22F5D54F2C3D64AA861A86FED4B95CC817C6DEE03995A02FEE88086",
+        "height": 6
+      },
+      "powers": [
+        1000,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 1,
+      "tx": {
+        "txhash": "D899DC3F1463844985FA7F1D6C91BBC6C634CCB8108E90BF3BAB3565D6215FFF",
+        "height": 8
+      },
+      "powers": [
+        1000,
+        1000,
+        100,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 2,
+      "tx": {
+        "txhash": "02830D9C7D7FB0A1BD332078114D7282B610404DC96C532BA1B69FDF94B7B4D6",
+        "height": 10
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        100
+      ]
+    },
+    {
+      "step": "separate operator self-delegation topup",
+      "node": 3,
+      "tx": {
+        "txhash": "BABC2B9F8E6555A7E81E2C9437DE35E29C30534B8726084C1D40471233633ABD",
+        "height": 12
+      },
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "four equal validators verified",
+      "height": 13,
+      "hash": "C02C1DAE23807773485EE396906EABD999B72A4A2618ADDF099E8726927735BC",
+      "powers": [
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "step": "bootstrap disconnected: other three finalized",
+      "before": 13,
+      "after": 16,
+      "hash": "6A6EC8D2D8F749FD7D8417A0C9960A52D772C09CF6F838D4DAA12669ADB08A82"
+    },
+    {
+      "step": "bootstrap recovered and matched",
+      "height": 13,
+      "hash": "C02C1DAE23807773485EE396906EABD999B72A4A2618ADDF099E8726927735BC"
+    },
+    {
+      "step": "two of four offline: chain safely stopped",
+      "height": 16
+    },
+    {
+      "step": "recovered quorum without history reset",
+      "height": 19,
+      "hash": "FDC20D842E8482A92DE1FDC5E8A949FFE4C52C90BD28EBAD999FF6258EC1E77C"
+    },
+    {
+      "step": "live body pruning reached every node",
+      "height": 35,
+      "earliest": [
+        19,
+        19,
+        19,
+        19
+      ],
+      "hash": "4EDF1601064665B865D6ABA961807AE02BA51199852FC155EE06F13CF3F90FD7"
+    },
+    {
+      "step": "stopped real node blockstore verified",
+      "node": 0,
+      "check": {
+        "body_base": 19,
+        "chain": "tevra-evidence-reclaim-scaled-lab-1",
+        "cursor_not_advanced": true,
+        "height": 35,
+        "old_body_pruned": true,
+        "old_commit_retained": true,
+        "old_header_retained": true
+      }
+    },
+    {
+      "step": "stopped real node blockstore verified",
+      "node": 1,
+      "check": {
+        "body_base": 19,
+        "chain": "tevra-evidence-reclaim-scaled-lab-1",
+        "cursor_not_advanced": true,
+        "height": 35,
+        "old_body_pruned": true,
+        "old_commit_retained": true,
+        "old_header_retained": true
+      }
+    },
+    {
+      "step": "stopped real node blockstore verified",
+      "node": 2,
+      "check": {
+        "body_base": 19,
+        "chain": "tevra-evidence-reclaim-scaled-lab-1",
+        "cursor_not_advanced": true,
+        "height": 35,
+        "old_body_pruned": true,
+        "old_commit_retained": true,
+        "old_header_retained": true
+      }
+    },
+    {
+      "step": "stopped real node blockstore verified",
+      "node": 3,
+      "check": {
+        "body_base": 19,
+        "chain": "tevra-evidence-reclaim-scaled-lab-1",
+        "cursor_not_advanced": true,
+        "height": 35,
+        "old_body_pruned": true,
+        "old_commit_retained": true,
+        "old_header_retained": true
+      }
+    }
+  ],
+  "result": "PASS"
+}
